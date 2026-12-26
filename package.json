@@ -12,7 +12,8 @@
     "sign-release": "node scripts/sign-release.js",
     "dist:win": "electron-builder --win nsis --publish never",
     "dist:store": "electron-builder --win appx --x64 --publish never",
-    "dist:mac": "electron-builder --mac dmg --universal --publish never"
+    "dist:mac": "electron-builder --mac dmg --universal --publish never",
+    "try:win": "npm run dist:win -- -c.extraMetadata.version=99.0.0 && node scripts/try-installer.js"
   },
   "devDependencies": {
     "electron": "45.8.2",
