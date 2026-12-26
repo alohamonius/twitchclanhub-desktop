@@ -81,9 +81,15 @@ async function stop() {
 
 /** Runs the installer as a double click does, waits for the app it starts, returns the app's path. */
 async function install(file, version) {
+	await stop();
 	const from = logText().length;
-	spawn(file, [], { detached: true, stdio: 'ignore' }).unref();
-	console.log(`   ${await logged(`started ${version} `, from, 180)}`);
+	const installer = spawn(file, [], { detached: true, stdio: 'ignore' });
+	installer.on('error', (error) => console.log(`   the installer did not run: ${error.message}`));
+	installer.on('exit', (code) => console.log(`   the installer ended with ${code}`));
+	try { console.log(`   ${await logged(`started ${version} `, from, 90)}`); } catch (error) {
+		console.log(powershell('-Command', `Get-Process | Where-Object { $_.MainWindowTitle -or $_.Name -match 'twitchclanhub|explorer|Un_|WerFault' } | Format-Table Id, Name, StartTime, MainWindowTitle -AutoSize | Out-String -Width 200; Get-ChildItem $env:LOCALAPPDATA\\Programs\\twitchclanhub-desktop -ErrorAction SilentlyContinue | Format-Table Name, Length | Out-String; Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Level = 2; StartTime = (Get-Date).AddMinutes(-5) } -ErrorAction SilentlyContinue | Select-Object -First 5 | Format-List TimeCreated, Message | Out-String`));
+		throw error;
+	}
 	await sleep(3000);
 	const exe = running();
 	assert.ok(exe, 'the app is still running');
