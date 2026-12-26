@@ -67,6 +67,7 @@
       "maxVersionTested": "10.0.26100.0",
       "artifactName": "twitchclanhub-store.${ext}"
     },
+    "afterPack": "./scripts/mac-seal.js",
     "mac": {
       "target": "dmg",
       "category": "public.app-category.utilities",

@@ -6,7 +6,9 @@
 Працює разом з OBS (він показує ефекти глядачам), а не замість нього.
 
 - Завантажити: [Releases](../../releases/latest): `twitchclanhub-setup.exe` (Windows) або `twitchclanhub-mac.dmg` (macOS, Apple Silicon і Intel).
-- Це окремі програми-інсталятори, без магазинів. Збірки поки без підпису: Windows покаже «невідомий видавець» (Докладніше → Все одно запустити), macOS попросить відкрити через правий клік → Відкрити.
+- Це окремі програми-інсталятори, без магазинів. Збірки поки без сертифіката, якому довіряють Windows і macOS (оновлення для Windows підписані нашим власним ключем, див. «Оновлення»), тому перший запуск треба дозволити вручну:
+    - Windows покаже «невідомий видавець»: Докладніше → Все одно запустити. Якщо у Windows 11 увімкнено Smart App Control, він може заблокувати інсталятор повністю.
+    - macOS заблокує завантажену програму. Спробуйте її відкрити, потім протягом години зайдіть у «Системні параметри» → «Приватність і безпека». Якщо там є кнопка «Все одно відкрити», натисніть її та введіть пароль від Mac. Якщо кнопки немає або програма все одно не відкривається, напишіть нам на hello@twitchclanhub.com, що саме показує macOS.
 - Підключення: у треї «Підключити до каналу», програма покаже код. Введіть його в панелі twitchclanhub у картці «Програма». Ключа OBS програма не бачить: вона отримує власний токен, який видно в панелі й який можна вимкнути там же («Вийти»).
 - Перевірка: у треї «Показати тестовий алерт» показує зразок зі звуком на обраному моніторі. Його малює сама програма, тож він перевіряє вікно поверх гри, а не доставку алертів із сервера.
 - Оновлення: на Windows програма сама перевіряє нову версію (при старті й кожні 6 годин) і докачує її, але ставить лише тоді, коли ви оберете в треї «Перезапустити й оновити». Перед цим вона перевіряє наш підпис на завантаженому файлі: версію без підпису або з чужим підписом програма не встановить, навіть якщо хтось підмінить її на GitHub. На macOS поки вручну (автооновлення потребує підпису Apple): пункт у треї веде на сторінку релізів.
@@ -19,7 +21,7 @@
 
 ```
 npm install && npm start      # запуск
-npm test                      # тести розбору посилань
+npm test                      # тести
 npm run dist:win              # інсталятор Windows (на Windows)
 npm run dist:store            # пакет для Microsoft Store (на Windows)
 npm run dist:mac              # універсальний DMG (на macOS)
@@ -52,7 +54,9 @@ A small tray app for Windows and macOS that shows your channel's alerts and effe
 It works alongside OBS (which shows the effects to your viewers), not instead of it.
 
 - Download: [Releases](../../releases/latest): `twitchclanhub-setup.exe` (Windows) or `twitchclanhub-mac.dmg` (macOS, Apple Silicon and Intel).
-- These are standalone installers, not from a store. The builds are not signed yet: Windows will warn about an unknown publisher (More info → Run anyway), and macOS will ask you to open the app with right click → Open.
+- These are standalone installers, not from a store. The builds don't have a certificate that Windows and macOS trust yet (updates for Windows are signed with our own key, see “Updates”), so you have to allow the first launch by hand:
+    - Windows will warn about an unknown publisher: More info → Run anyway. If Smart App Control is on in Windows 11, it may block the installer completely.
+    - macOS will block the downloaded app. Try to open it, then within an hour go to System Settings → Privacy & Security. If there is an “Open Anyway” button, click it and enter your Mac password. If there is no button, or the app still doesn't open, write to us at hello@twitchclanhub.com and tell us what macOS shows.
 - Connecting: choose “Connect to channel” in the tray and the app shows a code. Enter it in your twitchclanhub dashboard, in the desktop app card. The app never sees your OBS key: it gets a token of its own, which you can see and turn off in the dashboard.
 - Checking: “Show test alert” in the tray shows a sample with sound on the chosen monitor. The app draws it itself, so it checks the window over the game, not whether alerts arrive from the server.
 - Language: English or Ukrainian, following your system's languages. To change it by hand, use “Language (Мова)” in the tray.
