@@ -15,6 +15,7 @@ const { createLog } = require('./log.js');
 const { createOverlay } = require('./overlay.js');
 const { SCREEN_TOPICS, keptSkips } = require('./screen-topics.js');
 const { verifyDownload } = require('./signature.js');
+const { showTestAlert } = require('./test-alert.js');
 const { createUpdater } = require('./updater.js');
 
 const BASE = (process.env.TCH_BASE || 'https://twitchclanhub.com').replace(/\/$/, '');
@@ -185,7 +186,7 @@ async function startPairing() {
 		});
 		note('paired: a device token was received');
 		saveToken(result);
-		notify('Підключено. Ефекти з’являться поверх гри.');
+		notify('Підключено. Ефекти з’являться поверх гри. Перевірити можна в треї: «Показати тестовий алерт».');
 		showOverlay();
 	} catch (error) {
 		note(`pairing ended: ${error?.reason ?? error?.message ?? 'unknown'}`);
@@ -212,6 +213,13 @@ async function clearCache() {
 	}
 }
 
+/** A sample alert on the chosen monitor, so a streamer sees the overlay work before the first real one. */
+async function testAlert() {
+	overlay.reassert();
+	if (await showTestAlert(overlay.window, { log: note })) note('test alert shown');
+	else notify('Не вдалося показати тестовий алерт. Спробуйте ще раз за кілька секунд.');
+}
+
 /** What support needs first: version, system, state, then the newest log lines. No token, no key. */
 function supportText() {
 	const head = [`twitchclanhub desktop ${app.getVersion()}`, `${process.platform} ${os.release()} ${process.arch}`, `electron ${process.versions.electron}`, `server ${BASE}`, `state ${pairing ? 'pairing' : status}, ${token ? 'signed in' : 'not signed in'}, updates ${updater.state.phase}${updater.state.message ? ` (${updater.state.message})` : ''}`, `muted ${config.muted}, hidden effects: ${config.skip.join(',') || 'none'}`];
@@ -232,6 +240,7 @@ function menu() {
 		paired
 			? { label: 'Відключити від каналу', click: () => { stopChecks(); overlay.close(); saveToken(null); status = 'unpaired'; refresh(); } }
 			: { label: pairing ? 'Скасувати підключення' : 'Підключити до каналу', click: () => { if (pairing) { pairing.cancelled = true; } else void startPairing(); } },
+		{ label: 'Показати тестовий алерт', enabled: paired && status === 'connected', click: () => void testAlert() },
 		{ label: 'Вимкнути звук', type: 'checkbox', checked: config.muted, click: (item) => { config.muted = item.checked; saveConfig(); overlay.setMuted(config.muted); } },
 		{ label: 'Що показувати на моєму екрані', submenu: SCREEN_TOPICS.map(([topic, label]) => ({
 			label, type: 'checkbox', checked: !config.skip.includes(topic),
