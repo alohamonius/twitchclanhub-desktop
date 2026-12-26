@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { test } = require('node:test');
-const { withStoreVersion } = require('../scripts/store-manifest.js');
+const { withStoreName, withStoreVersion } = require('../scripts/store-manifest.js');
 const { packagedPath, storeVersion } = require('../store.js');
 
 const root = path.join(__dirname, '..');
@@ -20,6 +20,14 @@ test('only the Identity version changes in the manifest', () => {
 	const manifest = '<?xml version="1.0"?>\n<Identity Name="a"\n    Publisher=\'CN=b\'\n    Version="0.6.4.0" />\n<TargetDeviceFamily MinVersion="10.0.17763.0" />';
 	assert.equal(withStoreVersion(manifest, '0.6.4'), manifest.replace('0.6.4.0', '1.6.4.0'));
 	assert.throws(() => withStoreVersion('<Package />', '0.6.4'));
+});
+
+test('the startup entry carries the Store name from the manifest', () => {
+	const startup = fs.readFileSync(path.join(root, build.appx.customExtensionsPath), 'utf8');
+	const manifest = withStoreName(`<DisplayName>Clan &amp; Hub</DisplayName>${startup}`);
+	assert.ok(manifest.includes('DisplayName="Clan &amp; Hub"'));
+	assert.ok(!manifest.includes('STORE_NAME'));
+	assert.throws(() => withStoreName(startup));
 });
 
 test('the log folder is found where Windows really keeps it', () => {

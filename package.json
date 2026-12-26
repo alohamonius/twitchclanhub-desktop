@@ -50,7 +50,8 @@
     },
     "appxManifestCreated": "./scripts/store-manifest.js",
     "appx": {
-      "applicationId": "twitchclanhub",
+      "applicationId": "app",
+      "displayName": "twitchclanhub",
       "identityName": "twitchclanhub",
       "publisher": "CN=not-set",
       "publisherDisplayName": "twitchclanhub",

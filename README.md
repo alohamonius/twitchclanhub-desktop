@@ -39,7 +39,7 @@ npm run icons                 # іконки в assets/ з assets/icon.svg (ло
 
 Та сама програма, окремий пакет. Його підписує Microsoft, тому Windows не показує попередження, а оновлення ставить Store.
 
-1. Один раз: у Partner Center відкрити «View app identity details» і перенести три значення в `build.appx` у `package.json`: `identityName` (Package/Identity/Name), `publisher` (Package/Identity/Publisher), `publisherDisplayName` (PublisherDisplayName). Зараз там заглушки, і Store такий пакет не прийме.
+1. Один раз: у Partner Center відкрити «View app identity details» і перенести значення в `build.appx` у `package.json`: `identityName` (Package/Identity/Name), `publisher` (Package/Identity/Publisher), `publisherDisplayName` (PublisherDisplayName), а також `displayName` (назва, зарезервована в Store). Зараз там заглушки, і Store такий пакет не прийме.
 2. На кожен тег `store.yml` збирає пакет, пробує його встановити й запустити та лишає файл `twitchclanhub-store.appx` в артефактах запуску (`microsoft-store`).
 3. Завантажити цей файл у Partner Center як нову подачу. На GitHub-реліз він не йде, і `sign-release` його не стосується.
 
