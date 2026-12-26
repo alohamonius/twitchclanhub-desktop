@@ -187,6 +187,7 @@ function makeOverlayWindow({ x, y, width, height }) {
 		webPreferences: { session: session.fromPartition(PARTITION), autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false, contextIsolation: true, sandbox: true },
 	});
 	window.setAlwaysOnTop(true, 'screen-saver');
+	// Windows opens a window no taller than the space above the taskbar; once topmost it may have the whole display.
 	window.setBounds({ x, y, width, height });
 	window.setIgnoreMouseEvents(true);
 	window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
