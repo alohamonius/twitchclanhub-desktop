@@ -28,6 +28,7 @@
       "flow.js",
       "log.js",
       "overlay.js",
+      "page-load.js",
       "signature.js",
       "updater.js",
       "screen-topics.js",

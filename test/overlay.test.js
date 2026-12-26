@@ -3,7 +3,7 @@
 // cleared cache) and never re-asserted its topmost status. One window, changed in place, is the rule.
 const assert = require('node:assert/strict');
 const { test } = require('node:test');
-const { createOverlay, sameBounds, REASSERT_MS } = require('../overlay.js');
+const { createOverlay, sameBounds, retryDelay, REASSERT_MS } = require('../overlay.js');
 
 const A = { x: 0, y: 0, width: 1920, height: 1080 };
 const B = { x: 1920, y: 0, width: 2560, height: 1440 };
@@ -26,13 +26,17 @@ function fakeWindow(bounds) {
 function harness() {
 	const made = [];
 	const timers = [];
+	const retries = [];
 	const overlay = createOverlay({
 		createWindow: (bounds) => { const w = fakeWindow(bounds); made.push(w); return w; },
 		setTimer: (fn, ms) => { const t = { fn, ms, cleared: false }; timers.push(t); return t; },
 		clearTimer: (t) => { t.cleared = true; },
+		setRetry: (fn, ms) => { const t = { fn, ms, cleared: false }; retries.push(t); return t; },
+		clearRetry: (t) => { t.cleared = true; },
+		random: () => 0.5,
 	});
 	const only = (w, name) => w.calls.filter(([n]) => n === name);
-	return { overlay, made, timers, only };
+	return { overlay, made, timers, retries, only };
 }
 
 test('the first show creates the window once; the same url and bounds again change nothing', () => {
@@ -117,6 +121,38 @@ test('a window that died on its own (crash, OS) is replaced by the next show', (
 	assert.equal(overlay.window, null);
 	assert.deepEqual(overlay.show({ url: 'https://x/screen', bounds: A }), ['created', 'loaded']);
 	assert.equal(made.length, 2);
+});
+
+test('failed loads retry the same page with a growing delay; a good load resets it', () => {
+	const { overlay, made, retries, only } = harness();
+	assert.equal(overlay.failed(), null, 'no window, nothing to retry');
+	overlay.show({ url: 'https://x/screen', bounds: A });
+	const delays = [];
+	for (let i = 0; i < 6; i++) { delays.push(overlay.failed()); retries.at(-1).fn(); }
+	assert.deepEqual(delays, [2000, 4000, 8000, 16000, 30000, 30000]);
+	assert.equal(only(made[0], 'loadURL').length, 7, 'the first load and six retries');
+	assert.equal(made.length, 1, 'still the one window');
+	overlay.loaded();
+	assert.equal(overlay.failed(), 2000);
+});
+
+test('one retry at a time: a new load or a close cancels the one waiting', () => {
+	const { overlay, retries } = harness();
+	overlay.show({ url: 'https://x/screen', bounds: A });
+	overlay.failed(); overlay.failed();
+	assert.deepEqual(retries.map((t) => t.cleared), [true, false]);
+	overlay.show({ url: 'https://x/screen?skip=banner', bounds: A });
+	assert.equal(retries[1].cleared, true, 'a new url loads now');
+	overlay.failed(); overlay.reload();
+	assert.equal(retries[2].cleared, true, 'a manual reload loads now');
+	overlay.failed(); overlay.close();
+	assert.equal(retries[3].cleared, true, 'signed out: no more retries');
+});
+
+test('the retry delay varies by a quarter either way', () => {
+	assert.equal(retryDelay(1, () => 0), 1500);
+	assert.equal(retryDelay(1, () => 1), 2500);
+	assert.equal(retryDelay(50, () => 1), 37500);
 });
 
 test('sameBounds compares the four numbers and nothing else', () => {
