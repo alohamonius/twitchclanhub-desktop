@@ -11,6 +11,7 @@ const TEXTS = {
 		'status.connecting': 'Підключення…',
 		'status.connected': 'Підключено',
 		'status.offline': 'Немає зв’язку, пробую ще',
+		'status.server_error': 'Сервер відповідає з помилкою, пробую ще',
 		'status.pairing': 'Чекаю на підтвердження в панелі…',
 		'tooltip.pairing': 'підключення',
 
@@ -68,6 +69,7 @@ const TEXTS = {
 		'status.connecting': 'Connecting…',
 		'status.connected': 'Connected',
 		'status.offline': 'No connection, retrying',
+		'status.server_error': 'The server is answering with an error, retrying',
 		'status.pairing': 'Waiting for approval in the dashboard…',
 		'tooltip.pairing': 'connecting',
 

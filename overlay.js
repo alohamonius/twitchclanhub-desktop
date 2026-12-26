@@ -10,6 +10,13 @@
 'use strict';
 
 const REASSERT_MS = 5_000;
+const RETRY_FIRST_MS = 2_000;
+const RETRY_MAX_MS = 30_000;
+
+/** 2, 4, 8, 16, then 30 s, each up to a quarter shorter or longer so that all apps do not return at once after an outage. */
+function retryDelay(failures, random = Math.random) {
+	return Math.round(Math.min(RETRY_FIRST_MS * 2 ** (failures - 1), RETRY_MAX_MS) * (0.75 + random() / 2));
+}
 
 function sameBounds(a, b) {
 	return Boolean(a && b) && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
@@ -20,12 +27,21 @@ function sameBounds(a, b) {
  * loadURL (a promise), isDestroyed, isVisible, destroy, setAlwaysOnTop, moveTop, and
  * webContents.setAudioMuted. The factory installs the window's own listeners; this never does.
  */
-function createOverlay({ createWindow, log = () => {}, setTimer = setInterval, clearTimer = clearInterval }) {
+function createOverlay({ createWindow, log = () => {}, setTimer = setInterval, clearTimer = clearInterval, setRetry = setTimeout, clearRetry = clearTimeout, random = Math.random }) {
 	let window = null;
 	let url = null;
 	let bounds = null;
 	let timer = null;
+	let retry = null;
+	let failures = 0; // in a row, since the page last loaded
 	const alive = () => window !== null && !window.isDestroyed();
+
+	function cancelRetry() { if (retry) clearRetry(retry); retry = null; }
+	/** Every load goes through here, so a retry never runs beside a load that already started. */
+	function load() {
+		cancelRetry();
+		window.loadURL(url).catch(() => undefined);
+	}
 
 	/** Topmost again, without taking focus. A hidden window (not ready yet) is left alone. */
 	function reassert() {
@@ -58,7 +74,7 @@ function createOverlay({ createWindow, log = () => {}, setTimer = setInterval, c
 			}
 			if (url !== nextUrl) {
 				url = nextUrl;
-				window.loadURL(nextUrl).catch(() => undefined);
+				load();
 				did.push('loaded');
 			}
 			if (muted !== undefined) window.webContents.setAudioMuted(muted);
@@ -66,9 +82,22 @@ function createOverlay({ createWindow, log = () => {}, setTimer = setInterval, c
 			return did;
 		},
 
-		/** The same page again: after the cache was cleared, or when a load failed and it is time to retry. */
+		/** The same page again, now: after the cache was cleared. */
 		reload() {
-			if (alive() && url !== null) window.loadURL(url).catch(() => undefined);
+			if (alive() && url !== null) load();
+		},
+
+		/** The page loaded: the next failure starts from the shortest delay again. */
+		loaded() { cancelRetry(); failures = 0; },
+
+		/** A load failed: the same page again after a growing delay, until it loads. Returns the delay in ms. */
+		failed() {
+			if (!alive() || url === null) return null;
+			cancelRetry();
+			failures += 1;
+			const delay = retryDelay(failures, random);
+			retry = setRetry(() => { retry = null; if (alive()) load(); }, delay);
+			return delay;
 		},
 
 		setMuted(muted) {
@@ -77,9 +106,11 @@ function createOverlay({ createWindow, log = () => {}, setTimer = setInterval, c
 
 		reassert,
 
-		/** Signed out, or quitting: the window goes and the timer stops. The next show() makes a new one. */
+		/** Signed out, or quitting: the window goes and the timers stop. The next show() makes a new one. */
 		close() {
 			if (timer) { clearTimer(timer); timer = null; }
+			cancelRetry();
+			failures = 0;
 			if (alive()) window.destroy();
 			window = null;
 			url = null;
@@ -88,4 +119,4 @@ function createOverlay({ createWindow, log = () => {}, setTimer = setInterval, c
 	};
 }
 
-module.exports = { createOverlay, sameBounds, REASSERT_MS };
+module.exports = { createOverlay, sameBounds, retryDelay, REASSERT_MS };

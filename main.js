@@ -14,6 +14,7 @@ const { pairDevice, PairingError } = require('./flow.js');
 const { LANGUAGES, pickLanguage, translate } = require('./i18n.js');
 const { createLog } = require('./log.js');
 const { createOverlay } = require('./overlay.js');
+const { createPageLoad } = require('./page-load.js');
 const { SCREEN_TOPICS, keptSkips } = require('./screen-topics.js');
 const { verifyDownload } = require('./signature.js');
 const { createUpdater } = require('./updater.js');
@@ -62,6 +63,17 @@ function setLanguage(language) { config.language = language; saveConfig(); pairi
 
 // The overlay window, one per sign-in (overlay.js); makeOverlayWindow below builds it when asked.
 const overlay = createOverlay({ createWindow: makeOverlayWindow, log: note });
+const pageLoad = createPageLoad({
+	log: note,
+	onLoaded: () => { overlay.loaded(); status = 'connected'; refresh(); },
+	onSignedOut: signedOut,
+	onFailed: (kind) => {
+		const delay = overlay.failed();
+		if (delay !== null) note(`next try in ${Math.round(delay / 1000)} s`);
+		status = kind; refresh();
+	},
+	hide: () => { overlay.window?.webContents.insertCSS('html{display:none !important}').catch(() => undefined); },
+});
 
 // Windows only: macOS updates need a signed app, so there it stays a manual download for now.
 // An update installs only on the streamer's click and only with the release key's signature (signature.js).
@@ -112,6 +124,8 @@ function wireSession() {
 	const origin = new URL(BASE);
 	const patterns = [`${origin.protocol}//${origin.host}/*`, `${origin.protocol === 'https:' ? 'wss' : 'ws'}://${origin.host}/*`];
 	wire.webRequest.onBeforeSendHeaders({ urls: patterns }, (details, done) => { done({ requestHeaders: { ...details.requestHeaders, Authorization: `Bearer ${token}` } }); });
+	// Any origin: a redirect to an error page elsewhere must not be drawn either.
+	wire.webRequest.onHeadersReceived(pageLoad.onHeaders);
 }
 
 /** Builds the overlay window at these bounds. overlay.js decides when: once per sign-in, then it is moved and reloaded in place. */
@@ -129,17 +143,8 @@ function makeOverlayWindow({ x, y, width, height }) {
 	window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
 	// The page shows "fx: reconnecting" while its socket is down; that text must never sit over a game.
 	window.webContents.on('dom-ready', () => { window.webContents.insertCSS('#status{display:none !important}').catch(() => undefined); });
-	window.webContents.on('did-navigate', (_event, _url, code) => {
-		note(`page loaded: HTTP ${code}`);
-		if (code === 404) { signedOut(); return; }
-		status = 'connected'; refresh();
-	});
-	window.webContents.on('did-fail-load', (_event, code, text, _url, isMainFrame) => {
-		if (!isMainFrame || code === -3) return; // -3: a load cut short by the next one, not a failure
-		note(`page failed to load: ${text} (${code})`);
-		status = 'offline'; refresh();
-		setTimeout(() => overlay.reload(), 10_000);
-	});
+	window.webContents.on('did-navigate', (_event, _url, code) => pageLoad.onNavigate(code));
+	window.webContents.on('did-fail-load', (_event, code, text, _url, isMainFrame) => pageLoad.onFail(code, text, isMainFrame));
 	// Never navigate away from our own page, never open a window.
 	window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 	window.webContents.on('will-navigate', (event) => event.preventDefault());

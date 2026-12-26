@@ -32,7 +32,7 @@ test('no packaged module but i18n.js has Ukrainian text of its own, and every ke
 
 test('every state main.js builds a key from has a text', () => {
 	const phases = ['idle', 'checking', 'downloading', 'verifying', 'ready', 'refused', 'error', 'unsupported'];
-	const keys = [...phases.map((phase) => `update.${phase}`), ...['unpaired', 'connecting', 'connected', 'offline'].map((status) => `status.${status}`), ...['expired', 'unreachable', 'bad_response'].map((reason) => `pairing.${reason}`)];
+	const keys = [...phases.map((phase) => `update.${phase}`), ...['unpaired', 'connecting', 'connected', 'offline', 'server_error'].map((status) => `status.${status}`), ...['expired', 'unreachable', 'bad_response'].map((reason) => `pairing.${reason}`)];
 	for (const key of keys) assert.ok(key in TEXTS.uk, key);
 });
 
