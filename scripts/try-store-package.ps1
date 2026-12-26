@@ -35,3 +35,9 @@ Write-Host "$($started.Path): $($started.Line)"
 if (-not (Get-Process twitchclanhub -ErrorAction SilentlyContinue)) { throw 'the app started and then quit' }
 Get-Process twitchclanhub | Stop-Process -Force
 Remove-AppxPackage $package.PackageFullName
+
+# The website's installer is tried in the same run until it has a workflow of its own.
+if (-not (Test-Path .github/workflows/installer.yml)) {
+	npm run try:win
+	if ($LASTEXITCODE) { throw 'the website installer failed its checks' }
+}

@@ -20,6 +20,7 @@ const { createOverlay } = require('./overlay.js');
 const { createPageLoad } = require('./page-load.js');
 const { SCREEN_TOPICS, keptSkips } = require('./screen-topics.js');
 const { verifyDownload } = require('./signature.js');
+const { repairStartupEntry } = require('./startup.js');
 const { STARTUP_SETTINGS, STORE_UPDATES, packagedPath } = require('./store.js');
 const { showTestAlert } = require('./test-alert.js');
 const { createUpdater } = require('./updater.js');
@@ -186,6 +187,8 @@ function makeOverlayWindow({ x, y, width, height }) {
 		webPreferences: { session: session.fromPartition(PARTITION), autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false, contextIsolation: true, sandbox: true },
 	});
 	window.setAlwaysOnTop(true, 'screen-saver');
+	// Windows opens a window no taller than the space above the taskbar; once topmost it may have the whole display.
+	window.setBounds({ x, y, width, height });
 	window.setIgnoreMouseEvents(true);
 	window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
 	// The page shows "fx: reconnecting" while its socket is down; that text must never sit over a game.
@@ -368,6 +371,7 @@ else {
 		// Paired before the guide existed: they know the app, so it stays out of their way even if they pair again.
 		if (!config.guideShown && fs.existsSync(userFile('device.bin'))) { config.guideShown = true; saveConfig(); }
 		note(`started ${app.getVersion()} on ${process.platform} ${os.release()} ${process.arch}, electron ${process.versions.electron}${STORE ? ', Microsoft Store' : ''}, server ${BASE}, ${token ? 'signed in' : 'not signed in'}`);
+		try { if (selfUpdating && repairStartupEntry({ app, exe: process.execPath })) note('startup entry of an older version rewritten'); } catch (error) { note(`startup entry: ${error?.message ?? error}`); }
 		// macOS: a template image (black letters, @2x beside it) the menu bar tints itself; Windows: an .ico
 		// with a size for every scaling. All three come from assets/icon.svg (npm run icons).
 		const trayIcon = process.platform === 'darwin' ? 'trayTemplate.png' : process.platform === 'win32' ? 'tray.ico' : 'tray.png';
