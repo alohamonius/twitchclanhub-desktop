@@ -5,7 +5,7 @@ const path = require('node:path');
 const { test } = require('node:test');
 const { LANGUAGES, TEXTS, pickLanguage, translate } = require('../i18n.js');
 
-const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+const main = ['main.js', 'guide.js'].map((name) => fs.readFileSync(path.join(__dirname, '..', name), 'utf8')).join('\n');
 const blanks = (text) => [...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
 
 test('both languages have every text, with the same blanks to fill', () => {
@@ -18,14 +18,14 @@ test('both languages have every text, with the same blanks to fill', () => {
 	}
 });
 
-test('no packaged module but i18n.js has Ukrainian text of its own, and every key main.js names exists', () => {
+test('no packaged module but i18n.js has Ukrainian text of its own, and every key main.js and guide.js name exists', () => {
 	const root = path.join(__dirname, '..');
 	const { files } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).build;
 	for (const name of files.filter((file) => file.endsWith('.js') && file !== 'i18n.js')) {
 		const code = fs.readFileSync(path.join(root, name), 'utf8').split('\n').filter((line) => !/^\s*(\/\/|\/?\*)/.test(line)).join('\n'); // comments may quote the menu
 		assert.doesNotMatch(code, /\p{Script=Cyrillic}/u, `${name}: move the text to i18n.js, in both languages`);
 	}
-	const keys = [...main.matchAll(/'((?:status|tooltip|menu|topic|update|pairing|notify|report|testAlert)\.[\w.]+)'/g)].map((match) => match[1]);
+	const keys = [...main.matchAll(/'((?:status|tooltip|menu|topic|update|pairing|notify|report|feedback|guide|testAlert)\.[\w.]+)'/g)].map((match) => match[1]);
 	assert.ok(keys.length > 25, 'found the keys');
 	for (const key of keys) assert.ok(key in TEXTS.uk, key);
 });
