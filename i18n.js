@@ -25,6 +25,7 @@ const TEXTS = {
 		'menu.display': 'Екран {number} ({width}×{height})',
 		'menu.openAtLogin.mac': 'Запускати при вході в систему',
 		'menu.openAtLogin.windows': 'Запускати з Windows',
+		'menu.openAtLogin.store': 'Запускати з Windows…',
 		'menu.language': 'Мова (Language)',
 		'menu.language.auto': 'Як у системі',
 		'menu.support': 'Підтримка',
@@ -41,6 +42,7 @@ const TEXTS = {
 		'topic.alerts': 'Меми й звуки від глядачів',
 
 		'update.unsupported': 'Версія {current} · завантажити нову',
+		'update.store': 'Версія {current} · оновлює Microsoft Store',
 		'update.checking': 'Версія {current} · перевіряю оновлення…',
 		'update.downloading': 'Версія {current} · завантажую {version} {percent}%',
 		'update.verifying': 'Версія {current} · перевіряю підпис {version}…',
@@ -88,6 +90,7 @@ const TEXTS = {
 		'menu.display': 'Display {number} ({width}×{height})',
 		'menu.openAtLogin.mac': 'Open at login',
 		'menu.openAtLogin.windows': 'Start with Windows',
+		'menu.openAtLogin.store': 'Start with Windows…',
 		'menu.language': 'Language (Мова)',
 		'menu.language.auto': 'Same as system',
 		'menu.support': 'Support',
@@ -104,6 +107,7 @@ const TEXTS = {
 		'topic.alerts': 'Memes and sounds from viewers',
 
 		'update.unsupported': 'Version {current} · download the latest',
+		'update.store': 'Version {current} · updated by Microsoft Store',
 		'update.checking': 'Version {current} · checking for updates…',
 		'update.downloading': 'Version {current} · downloading {version} {percent}%',
 		'update.verifying': 'Version {current} · checking the signature of {version}…',

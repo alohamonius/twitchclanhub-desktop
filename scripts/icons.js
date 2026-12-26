@@ -5,6 +5,7 @@
 //                             light or dark bar and the click highlight (a name ending in Template)
 //   tray.ico                  Windows tray: the tile at every size the taskbar asks for, 100% to 400%
 //   tray.png                  Linux tray
+//   build/appx/*.png          the Microsoft Store package: the tile, and a wide one with it centred
 //   icon.png / icon-mac.png   the app: the tile full bleed (Windows), and inside macOS's icon grid
 'use strict';
 
@@ -97,6 +98,7 @@ app.whenReady().then(async () => {
 		if (got.width !== width || got.height !== height) throw new Error(`rendered ${got.width}x${got.height}, wanted ${width}x${height}`);
 		return image;
 	};
+	const STORE = path.join(__dirname, '..', 'build', 'appx');
 	const write = (name, data) => { fs.writeFileSync(path.join(ASSETS, name), data); console.log(`wrote assets/${name}`); };
 
 	// 26x18 pt with the letters 14 pt tall: as tall as the menu bar's other icons, and their stroke
@@ -111,6 +113,12 @@ app.whenReady().then(async () => {
 	write('icon.png', (await render(tileSvg(1024), 1024)).toPNG());
 	// macOS's grid: an 824 px tile in the 1024 canvas, so it sits level with the other apps.
 	write('icon-mac.png', (await render(tileSvg(1024, 100, true), 1024)).toPNG());
+	fs.mkdirSync(STORE, { recursive: true });
+	const writeStore = (name, data) => { fs.writeFileSync(path.join(STORE, name), data); console.log(`wrote build/appx/${name}`); };
+	writeStore('StoreLogo.png', (await render(tileSvg(50), 50)).toPNG());
+	writeStore('Square44x44Logo.png', (await render(tileSvg(44), 44)).toPNG());
+	writeStore('Square150x150Logo.png', (await render(tileSvg(150), 150)).toPNG());
+	writeStore('Wide310x150Logo.png', (await render(`<div style="position:absolute;left:80px;top:0">${tileSvg(150)}</div>`, 310, 150)).toPNG());
 	fs.rmSync(page, { force: true });
 	app.quit();
 }).catch((error) => { console.error(error); app.exit(1); });

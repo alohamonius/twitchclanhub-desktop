@@ -20,6 +20,7 @@
 npm install && npm start      # запуск
 npm test                      # тести розбору посилань
 npm run dist:win              # інсталятор Windows (на Windows)
+npm run dist:store            # пакет для Microsoft Store (на Windows)
 npm run dist:mac              # універсальний DMG (на macOS)
 npm run icons                 # іконки в assets/ з assets/icon.svg (логотип сайту)
 ```
@@ -33,6 +34,16 @@ npm run icons                 # іконки в assets/ з assets/icon.svg (ло
 3. На Mac, у Terminal: `npm run sign-release -- vX.Y.Z`. Скрипт перевіряє, що тег стоїть на коміті з `main`, файли завантажив CI, а хеш збігається з `latest.yml`. Потім підписує інсталятор (macOS попросить пароль: «Allow», не «Always Allow»), додає `twitchclanhub-setup.exe.sig`, публікує реліз і перевіряє підпис за публічним посиланням, як це зробить програма. `--dry-run` лише підписує в тимчасову папку.
 
 Ключ створено один раз командою `npm run release-key`. Його копія має лежати в менеджері паролів (Keychain Access, «twitchclanhub-desktop release key», Show password). Без ключа встановлені програми більше не оновляться самі, лише перевстановленням із сайту. Заміна ключа: новий ключ і старий разом у `RELEASE_KEYS`, один реліз підписаний старим, далі лише новий.
+
+### Microsoft Store
+
+Та сама програма, окремий пакет. Його підписує Microsoft, тому Windows не показує попередження, а оновлення ставить Store.
+
+1. Один раз: у Partner Center відкрити «View app identity details» і перенести три значення в `build.appx` у `package.json`: `identityName` (Package/Identity/Name), `publisher` (Package/Identity/Publisher), `publisherDisplayName` (PublisherDisplayName). Зараз там заглушки, і Store такий пакет не прийме.
+2. На кожен тег `store.yml` збирає пакет, пробує його встановити й запустити та лишає файл `twitchclanhub-store.appx` в артефактах запуску (`microsoft-store`).
+3. Завантажити цей файл у Partner Center як нову подачу. На GitHub-реліз він не йде, і `sign-release` його не стосується.
+
+Store не приймає версій, що починаються з 0, тому перше число там на одиницю більше: 0.6.4 у Store це 1.6.4.
 
 ## English
 
@@ -54,6 +65,7 @@ This is a shell: its window opens your channel's `/screen` page, and there is no
 npm install && npm start      # run
 npm test                      # tests
 npm run dist:win              # Windows installer (on Windows)
+npm run dist:store            # Microsoft Store package (on Windows)
 npm run dist:mac              # universal DMG (on macOS)
 npm run icons                 # icons in assets/ from assets/icon.svg
 ```

@@ -1,0 +1,4 @@
+
+        <desktop:Extension Category="windows.startupTask" Executable="app\twitchclanhub.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop:StartupTask TaskId="twitchclanhub" Enabled="false" DisplayName="twitchclanhub" />
+        </desktop:Extension>
