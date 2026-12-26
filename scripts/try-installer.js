@@ -1,7 +1,8 @@
 // Tries dist/twitchclanhub-setup.exe the way a streamer meets it, on a disposable Windows machine
-// (npm run try:win, which builds it as 99.0.0, above any release): the released version is installed, connected and set up, updates itself to this
-// build, and must keep the connection and the settings, start with Windows, and draw over a full-screen
-// window. Then this build is installed on its own. The server is a fake one in this process.
+// (npm run try:win, which builds it as 99.0.0, above any release): the released version is installed,
+// connected and set up, updates itself to this build, and must keep the connection and the settings,
+// start with Windows, and draw over a full-screen window. Then this build is installed on its own.
+// The server is a fake one in this process.
 //
 // The apps under test are not changed. The tray cannot be clicked from outside, so they run with
 // --inspect and their real menu items are called. For the update, the running old app is told, in its
@@ -139,21 +140,16 @@ function startupCommand() {
 
 // ---- the checks
 
-/** The key safeStorage encrypts the token with, in Chromium's Local State: a short mark of it, or null. */
-function storageKey() {
-	try { const key = JSON.parse(fs.readFileSync(path.join(USER_DATA, 'Local State'), 'utf8')).os_crypt?.encrypted_key; return key ? crypto.createHash('sha256').update(key).digest('hex').slice(0, 8) : null; } catch { return null; }
-}
-const tokenFile = () => { try { const data = fs.readFileSync(path.join(USER_DATA, 'device.bin')); return `${data.length} bytes, ${data.subarray(0, 3)}`; } catch { return 'none'; } };
-const showSignIn = (when) => console.log(`   ${when}: storage key ${storageKey()}, token file ${tokenFile()}`);
+/** Chromium writes the key that protects the sign-in to disk about 10 s after making it; an app that ends sooner asks to connect again. */
+const signInOnDisk = () => until('the key of the sign-in on disk', () => JSON.parse(fs.readFileSync(path.join(USER_DATA, 'Local State'), 'utf8')).os_crypt?.encrypted_key);
 
 async function updateFrom(old, version) {
 	step(`${old.version}, the released version: installed, connected, set up`);
 	const exe = await install(old.file, old.version);
 	const app = await start(exe);
-	showSignIn('before connecting');
 	server.approved = true;
 	await app.connected();
-	for (let i = 0; i < 15; i++) { showSignIn(`connected ${i} s ago`); await sleep(1000); }
+	await signInOnDisk();
 	await app.click('menu.mute');
 	await app.click('topic.follow');
 	await app.click('menu.openAtLogin.windows');
@@ -182,16 +178,9 @@ async function updateFrom(old, version) {
 	await app.run((_electron, load, key) => { load('./signature.js').RELEASE_KEYS.push(key); }, rawPublicKey(privateKey));
 	assert.match(await settled(), /signed by the release key, ready/);
 	const from = logText().length;
-	showSignIn('before the update');
 	await app.click('update.ready');
 	const line = await logged(`started ${version} `, from, 180);
 	console.log(`   ${line}`);
-	showSignIn('after the update');
-	if (!/, signed in/.test(line)) {
-		const look = await start(exe);
-		console.log(await look.run(({ safeStorage, app: a }) => { const f = process.mainModule.require('node:path').join(a.getPath('userData'), 'device.bin'); try { return `readable now, ${safeStorage.decryptString(process.mainModule.require('node:fs').readFileSync(f)).length}`; } catch (error) { return `available ${safeStorage.isEncryptionAvailable()}: ${error.stack}`; } }));
-		showSignIn('new version, second start');
-	}
 	assert.match(line, /, signed in/, 'the connection to the channel survived');
 	await sleep(3000);
 	assert.equal(running(), exe, 'the new version runs from where the old one was');
@@ -227,6 +216,23 @@ async function afterUpdate(exe) {
 	await again.click('menu.openAtLogin.windows');
 	assert.ok(startupCommand(), 'switched on by the new version');
 	ok('the tray switch turns it off and on');
+	// An older version's entry for a Windows user with a space and Cyrillic in the name.
+	const theirs = 'C:\\Users\\Іван Коваль\\twitchclanhub-desktop\\twitchclanhub.exe';
+	const repaired = await again.run(({ app }, load, exePath) => {
+		const name = 'try-installer';
+		const { execFileSync: exec } = load('node:child_process');
+		const key = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
+		const seen = () => app.getLoginItemSettings({ path: exePath }).launchItems.some((entry) => entry.name === name);
+		exec('reg', ['add', key, '/v', name, '/d', exePath, '/f']);
+		const before = seen();
+		const own = { getLoginItemSettings: (options) => ({ ...app.getLoginItemSettings(options), openAtLogin: false }), setLoginItemSettings: (settings) => app.setLoginItemSettings(settings) };
+		const did = load('./startup.js').repairStartupEntry({ app: own, exe: exePath });
+		const after = seen();
+		exec('reg', ['delete', key, '/v', name, '/f']);
+		return [before, did, after];
+	}, theirs);
+	assert.deepEqual(repaired, [false, true, true]);
+	ok('an old entry with a space in the path is repaired too');
 }
 
 async function overlay(app, name) {
@@ -279,7 +285,13 @@ async function fresh(version) {
 	await until('the window with the connection code', () => app.run(({ BrowserWindow }) => BrowserWindow.getAllWindows().some((w) => w.isVisible() && decodeURIComponent(w.webContents.getURL()).includes('TEST-CODE'))));
 	server.approved = true;
 	await app.connected();
-	ok('shows a code, and connects once it is approved');
+	await until('the guide', () => app.run(({ BrowserWindow }) => {
+		const others = BrowserWindow.getAllWindows().filter((w) => !w.webContents.getURL().includes('/screen'));
+		if (!others.length || decodeURIComponent(others[0].webContents.getURL()).includes('TEST-CODE')) return false;
+		for (const window of others) window.close();
+		return true;
+	}));
+	ok('shows a code, connects once it is approved, then shows the guide');
 	assert.equal((await overlay(app, 'fresh')).muted, false, 'sound is on');
 }
 

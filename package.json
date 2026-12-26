@@ -38,6 +38,7 @@
       "signature.js",
       "updater.js",
       "screen-topics.js",
+      "startup.js",
       "store.js",
       "test-alert.js",
       "assets/**"
