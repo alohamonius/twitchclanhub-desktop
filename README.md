@@ -13,6 +13,7 @@
 - Мова: українська або англійська, за мовами системи. Змінити вручну: у треї «Мова (Language)».
 - Підтримка (меню в треї → «Підтримка»): «Очистити кеш» (підключення до каналу лишається), «Скопіювати логи» (версія, система, стан і останні рядки журналу в буфер, без токена й ключів), «Відкрити папку з логами», «Правила щодо контенту» (умови на сайті) і «Поскаржитися на контент…» (лист на hello@twitchclanhub.com, який надсилаєте ви).
 - Гра має бути у віконному режимі без рамки (borderless). У повноекранному (exclusive) Windows ховає будь-який оверлей. На macOS вікно лежить поверх повноекранних програм.
+- Потрібна Windows 10 або новіша чи macOS 13 (Ventura) або новіша.
 
 Це оболонка: вікно відкриває сторінку `/screen` вашого каналу. Логіки ефектів тут немає (лише зразок для перевірки, `test-alert.js`). Токен зберігається в сховищі ОС (DPAPI на Windows) і передається лише заголовком Authorization, ніколи в адресі.
 
@@ -58,6 +59,7 @@ It works alongside OBS (which shows the effects to your viewers), not instead of
 - Updates: on Windows the app checks for a new version by itself (at start and every 6 hours) and downloads it, but installs it only when you choose “Restart and update” in the tray. Before that it checks our signature on the downloaded file: a version with no signature, or with someone else's, is not installed, even if somebody replaces it on GitHub. On macOS updating is manual for now (automatic updates need an Apple signature): the tray item opens the releases page.
 - Support (tray menu → “Support”): “Clear cache” (you stay connected to the channel), “Copy logs” (version, system, state and the latest log lines to the clipboard, with no token or keys), “Open log folder”, “Content rules” (the terms on the site) and “Report content…” (an email to hello@twitchclanhub.com that you send yourself).
 - Run the game in borderless windowed mode. In exclusive fullscreen Windows hides every overlay. On macOS the window stays above fullscreen apps.
+- Needs Windows 10 or later, or macOS 13 (Ventura) or later.
 
 This is a shell: its window opens your channel's `/screen` page, and there is no effect logic here (only the sample for checking, `test-alert.js`). The token is kept in the OS's secret store (DPAPI on Windows) and is sent only in the Authorization header, never in an address.
 
