@@ -12,6 +12,7 @@ const path = require('node:path');
 const { app, BrowserWindow, Menu, Notification, Tray, clipboard, nativeImage, net, safeStorage, screen, session, shell } = require('electron');
 const { createConnection } = require('./connection.js');
 const { pairDevice, PairingError } = require('./flow.js');
+const { createGuide, guidePage } = require('./guide.js');
 const { LANGUAGES, pickLanguage, translate } = require('./i18n.js');
 const { createLog } = require('./log.js');
 const { createNotice } = require('./notice.js');
@@ -28,7 +29,7 @@ const BASE = (process.env.TCH_BASE || 'https://twitchclanhub.com').replace(/\/$/
 const CONTACT = 'hello@twitchclanhub.com'; // the contact address in the site's terms
 const PARTITION = 'persist:overlay';
 
-const defaults = { muted: false, skip: [], display: null, language: null }; // language null: same as system
+const defaults = { muted: false, skip: [], display: null, language: null, guideShown: false }; // language null: same as system
 let config = { ...defaults };
 let token = null;
 let tray = null;
@@ -62,9 +63,10 @@ function saveToken(value) {
 
 function note(message) { log.write(message); }
 
+function language() { return pickLanguage(config.language, app.getPreferredSystemLanguages()); }
 /** A text for the streamer (i18n.js), in the language of the moment. */
-function t(key, values) { return translate(pickLanguage(config.language, app.getPreferredSystemLanguages()), key, values); }
-function setLanguage(language) { config.language = language; saveConfig(); pairing?.render?.(); refresh(); }
+function t(key, values) { return translate(language(), key, values); }
+function setLanguage(chosen) { config.language = chosen; saveConfig(); pairing?.render?.(); refresh(); }
 
 // The overlay window, one per sign-in (overlay.js); makeOverlayWindow below builds it when asked.
 const overlay = createOverlay({ createWindow: makeOverlayWindow, log: note });
@@ -106,11 +108,14 @@ const updater = createUpdater({
 });
 // Where the system refuses a notification (macOS, for an app without an Apple certificate), the app shows the text itself.
 const notice = createNotice({ createWindow: (options) => new BrowserWindow(options), workArea: () => targetDisplay().workArea });
-function notify(body) {
+let lastNotification = null; // kept, or it is garbage collected and its click is lost
+function notify(body, onClick) {
 	try {
 		const notification = new Notification({ title: 'twitchclanhub', body });
 		if (process.platform === 'darwin') notification.once('failed', (_event, error) => { note(`notification refused, shown by the app: ${error}`); notice.show(body); });
-		notification.show();
+		if (onClick) notification.once('click', onClick);
+		lastNotification = notification;
+		lastNotification.show();
 	} catch { /* no notification support */ }
 }
 
@@ -118,6 +123,26 @@ function targetDisplay() {
 	const all = screen.getAllDisplays();
 	return all.find((d) => d.id === config.display) || screen.getPrimaryDisplay();
 }
+
+/** The monitors as the menu and the guide list them. */
+function displayChoices() {
+	const current = targetDisplay().id;
+	return screen.getAllDisplays().map((d, i) => ({ id: d.id, label: t('menu.display', { number: i + 1, width: d.bounds.width, height: d.bounds.height }), current: d.id === current }));
+}
+function chooseDisplay(id) { config.display = id; saveConfig(); showOverlay(); refresh(); }
+
+/** A window with one page of ours: the pairing code, then the guide. focusOnNavigation: a new page in it must not take focus from a game. */
+function makePageWindow(options) {
+	return new BrowserWindow({ resizable: false, minimizable: false, maximizable: false, autoHideMenuBar: true, backgroundColor: '#0e0e10', ...options, webPreferences: { sandbox: true, contextIsolation: true, focusOnNavigation: false } });
+}
+const guide = createGuide({
+	createWindow: () => makePageWindow({ title: t('guide.title'), show: false }),
+	workArea: (bounds) => screen.getDisplayMatching(bounds).workArea,
+	page: () => guidePage({ t, language: language(), mac: process.platform === 'darwin', displays: displayChoices(), connected: token !== null && status === 'connected', status: t(`status.${status}`) }),
+	onTest: () => void testAlert(),
+	activate: () => { if (process.platform === 'darwin') app.focus({ steal: true }); }, // without a Dock icon the window may open behind other apps
+	onMonitor: (id) => { const display = screen.getAllDisplays().find((d) => String(d.id) === id); if (display) chooseDisplay(display.id); },
+});
 
 function stopChecks() { if (checkTimer) clearInterval(checkTimer); checkTimer = null; connection.reset(false); }
 /** A device ended in the dashboard: the page's socket is refused and keeps retrying quietly, so ask once a minute (connection.js). */
@@ -189,7 +214,7 @@ const PAIR_ERRORS = ['expired', 'unreachable', 'bad_response'];
 
 function pairingPage(code, verifyUrl) {
 	const safe = (text) => String(text).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
-	return `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><html lang="${pickLanguage(config.language, app.getPreferredSystemLanguages())}"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+	return `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><html lang="${language()}"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <body style="margin:0;font:15px system-ui,sans-serif;background:#0e0e10;color:#efeff1;display:grid;place-items:center;height:100vh;text-align:center">
 <main style="padding:24px"><p style="color:#adadb8;margin:0 0 6px">${safe(t('pairing.heading'))}</p>
 <p style="font:700 40px ui-monospace,monospace;letter-spacing:.12em;margin:0 0 14px;color:#ec5c32">${safe(code)}</p>
@@ -206,7 +231,7 @@ async function startPairing() {
 		const result = await pairDevice({
 			base: BASE, name: os.hostname(), isCancelled: () => current.cancelled,
 			onCode: ({ userCode, verifyUrl }) => {
-				const window = new BrowserWindow({ width: 440, height: 320, resizable: false, minimizable: false, maximizable: false, autoHideMenuBar: true, title: t('pairing.title'), backgroundColor: '#0e0e10', webPreferences: { sandbox: true, contextIsolation: true } });
+				const window = makePageWindow({ width: 440, height: 320, title: t('pairing.title') });
 				current.window = window;
 				window.on('closed', () => { current.cancelled = true; current.window = null; });
 				// Only our own panel opens, in the browser; the window itself never leaves its page.
@@ -219,8 +244,12 @@ async function startPairing() {
 		});
 		note('paired: a device token was received');
 		saveToken(result);
-		notify(t('notify.connected'));
 		showOverlay();
+		if (!config.guideShown && current.window && guide.takeOver(current.window)) {
+			current.window = null; // the guide's now, so it is not closed below
+			config.guideShown = true; saveConfig();
+			notify(t('notify.connectedGuide'), guide.focus); // the window may be behind the browser
+		} else notify(t('notify.connected'));
 	} catch (error) {
 		note(`pairing ended: ${error?.reason ?? error?.message ?? 'unknown'}`);
 		if (!(error instanceof PairingError && error.reason === 'cancelled')) notify(t(PAIR_ERRORS.includes(error?.reason) ? `pairing.${error.reason}` : 'pairing.failed'));
@@ -264,8 +293,11 @@ async function copyLogs() {
 }
 /** What viewers may send is ruled by the site's terms; a report is an email to its contact address, sent by the streamer. */
 function openContentRules() { shell.openExternal(`${BASE}/terms`).catch(() => undefined); }
-function reportContent() {
-	const query = `subject=${encodeURIComponent(t('report.subject'))}&body=${encodeURIComponent(t('report.body').replace(/\n/g, '\r\n'))}`;
+function reportContent() { writeEmail(t('report.subject'), t('report.body')); }
+/** The version and system are in the draft, where the streamer sees them and can delete them. */
+function sendFeedback() { writeEmail(t('feedback.subject'), t('feedback.body', { version: app.getVersion(), system: `${process.platform} ${os.release()}` })); }
+function writeEmail(subject, body) {
+	const query = `subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body.replace(/\n/g, '\r\n'))}`;
 	shell.openExternal(`mailto:${CONTACT}?${query}`).catch(() => notify(t('notify.reportFailed', { address: CONTACT })));
 }
 function openLogFolder() {
@@ -274,8 +306,6 @@ function openLogFolder() {
 }
 
 function menu() {
-	const displays = screen.getAllDisplays();
-	const current = targetDisplay().id;
 	const paired = token !== null;
 	return Menu.buildFromTemplate([
 		{ label: t(pairing ? 'status.pairing' : `status.${status}`), enabled: false },
@@ -289,7 +319,7 @@ function menu() {
 			label: t(`topic.${topic}`), type: 'checkbox', checked: !config.skip.includes(topic),
 			click: (item) => { config.skip = keptSkips(item.checked ? config.skip.filter((k) => k !== topic) : [...config.skip, topic]); saveConfig(); showOverlay(); },
 		})) },
-		{ label: t('menu.monitor'), submenu: displays.map((d, i) => ({ label: t('menu.display', { number: i + 1, width: d.bounds.width, height: d.bounds.height }), type: 'radio', checked: d.id === current, click: () => { config.display = d.id; saveConfig(); showOverlay(); } })) },
+		{ label: t('menu.monitor'), submenu: displayChoices().map(({ id, label, current }) => ({ label, type: 'radio', checked: current, click: () => chooseDisplay(id) })) },
 		STORE ? { label: t('menu.openAtLogin.store'), click: () => void shell.openExternal(STARTUP_SETTINGS) }
 			: { label: t(process.platform === 'darwin' ? 'menu.openAtLogin.mac' : 'menu.openAtLogin.windows'), type: 'checkbox', checked: app.getLoginItemSettings().openAtLogin, click: (item) => app.setLoginItemSettings({ openAtLogin: item.checked }) },
 		{ label: t('menu.language'), submenu: [[null, t('menu.language.auto')], ...LANGUAGES].map(([code, label]) => ({
@@ -298,6 +328,9 @@ function menu() {
 		{ type: 'separator' },
 		updateItem(),
 		{ label: t('menu.support'), submenu: [
+			{ label: t('menu.guide'), click: () => guide.open() },
+			{ label: t('menu.feedback'), click: sendFeedback },
+			{ type: 'separator' },
 			{ label: t('menu.clearCache'), click: () => void clearCache() },
 			{ label: t('menu.copyLogs'), click: () => void copyLogs() },
 			{ label: t('menu.openLogs'), click: openLogFolder },
@@ -321,7 +354,7 @@ function updateItem() {
 	return { label, click: () => void updater.check() };
 }
 
-function refresh() { if (tray) { tray.setContextMenu(menu()); tray.setToolTip(`twitchclanhub · ${t(pairing ? 'tooltip.pairing' : `status.${status}`)}`); } }
+function refresh() { guide.refresh(); if (tray) { tray.setContextMenu(menu()); tray.setToolTip(`twitchclanhub · ${t(pairing ? 'tooltip.pairing' : `status.${status}`)}`); } }
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
@@ -332,6 +365,8 @@ else {
 		log = createLog({ dir: path.join(app.getPath('userData'), 'logs') });
 		process.on('uncaughtException', (error) => note(`uncaught: ${error?.stack ?? error}`));
 		loadConfig(); token = loadToken();
+		// Paired before the guide existed: they know the app, so it stays out of their way even if they pair again.
+		if (!config.guideShown && fs.existsSync(userFile('device.bin'))) { config.guideShown = true; saveConfig(); }
 		note(`started ${app.getVersion()} on ${process.platform} ${os.release()} ${process.arch}, electron ${process.versions.electron}${STORE ? ', Microsoft Store' : ''}, server ${BASE}, ${token ? 'signed in' : 'not signed in'}`);
 		// macOS: a template image (black letters, @2x beside it) the menu bar tints itself; Windows: an .ico
 		// with a size for every scaling. All three come from assets/icon.svg (npm run icons).
