@@ -187,6 +187,7 @@ function makeOverlayWindow({ x, y, width, height }) {
 		webPreferences: { session: session.fromPartition(PARTITION), autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false, contextIsolation: true, sandbox: true },
 	});
 	window.setAlwaysOnTop(true, 'screen-saver');
+	window.setBounds({ x, y, width, height });
 	window.setIgnoreMouseEvents(true);
 	window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
 	// The page shows "fx: reconnecting" while its socket is down; that text must never sit over a game.

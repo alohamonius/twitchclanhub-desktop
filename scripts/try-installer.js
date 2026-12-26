@@ -143,6 +143,22 @@ function startupCommand() {
 /** Chromium writes the key that protects the sign-in to disk about 10 s after making it; an app that ends sooner asks to connect again. */
 const signInOnDisk = () => until('the key of the sign-in on disk', () => JSON.parse(fs.readFileSync(path.join(USER_DATA, 'Local State'), 'utf8')).os_crypt?.encrypted_key);
 
+const PROBE = async ({ BrowserWindow, screen }) => {
+	const b = screen.getPrimaryDisplay().bounds; const out = {};
+	for (const resizable of [false, true]) for (const setFirst of [false, true]) {
+		const w = new BrowserWindow({ ...b, transparent: true, frame: false, resizable, movable: false, focusable: false, skipTaskbar: true, hasShadow: false, show: false, backgroundColor: '#00000000' });
+		const seen = [w.getBounds().height];
+		if (setFirst) { w.setBounds(b); seen.push(w.getBounds().height); }
+		w.setAlwaysOnTop(true, 'screen-saver'); seen.push(w.getBounds().height);
+		w.setBounds(b); seen.push(w.getBounds().height);
+		w.showInactive(); await new Promise((r) => setTimeout(r, 500)); seen.push(w.getBounds().height);
+		w.setBounds(b); seen.push(w.getBounds().height);
+		out[`resizable ${resizable}, setBounds first ${setFirst}`] = seen.join(' ');
+		w.destroy();
+	}
+	return JSON.stringify({ display: b.height, overlay: BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('/screen'))?.getBounds().height, ...out }, null, 1);
+};
+
 async function updateFrom(old, version) {
 	step(`${old.version}, the released version: installed, connected, set up`);
 	const exe = await install(old.file, old.version);
@@ -150,6 +166,7 @@ async function updateFrom(old, version) {
 	server.approved = true;
 	await app.connected();
 	await signInOnDisk();
+	console.log('PROBE', await app.run(PROBE));
 	await app.click('menu.mute');
 	await app.click('topic.follow');
 	await app.click('menu.openAtLogin.windows');
@@ -199,6 +216,7 @@ async function afterUpdate(exe) {
 	assert.equal((await app.item('menu.mute')).checked, true, 'muted');
 	assert.equal((await app.item('menu.openAtLogin.windows')).checked, true, 'starts with Windows');
 	ok('connection, sound off, hidden topic, start with Windows');
+	console.log('PROBE', await app.run(PROBE));
 	await overlay(app, 'after-update');
 
 	step('Starting with Windows');
