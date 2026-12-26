@@ -1,0 +1,36 @@
+name: Microsoft Store package
+
+# Builds the package for the Microsoft Store (twitchclanhub-store.appx). It is uploaded to Partner
+# Center by hand, where Microsoft signs it, so it is an artifact of the run, never a file on the
+# GitHub release: unsigned, it installs nowhere. The run first installs a copy signed with a
+# certificate made for that one run, starts it, and reads its log to see the app came up as a Store app.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+  pull_request:
+    paths: [main.js, store.js, package.json, package-lock.json, 'build/**', scripts/store-manifest.js, .github/workflows/store.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22.18.0
+          cache: npm
+      - run: npm ci
+      - run: npm run dist:store
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: microsoft-store
+          path: dist/twitchclanhub-store.appx
+          if-no-files-found: error
+      - name: It installs and starts as a Store app
+        shell: pwsh
+        run: ./scripts/try-store-package.ps1

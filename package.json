@@ -11,6 +11,7 @@
     "release-key": "node scripts/release-key.js",
     "sign-release": "node scripts/sign-release.js",
     "dist:win": "electron-builder --win nsis --publish never",
+    "dist:store": "electron-builder --win appx --x64 --publish never",
     "dist:mac": "electron-builder --mac dmg --universal --publish never"
   },
   "devDependencies": {
@@ -33,6 +34,7 @@
       "signature.js",
       "updater.js",
       "screen-topics.js",
+      "store.js",
       "test-alert.js",
       "assets/**"
     ],
@@ -45,6 +47,23 @@
       "perMachine": false,
       "deleteAppDataOnUninstall": false,
       "artifactName": "twitchclanhub-setup.exe"
+    },
+    "appxManifestCreated": "./scripts/store-manifest.js",
+    "appx": {
+      "applicationId": "app",
+      "displayName": "twitchclanhub",
+      "identityName": "twitchclanhub",
+      "publisher": "CN=not-set",
+      "publisherDisplayName": "twitchclanhub",
+      "languages": [
+        "uk-UA",
+        "en-US"
+      ],
+      "backgroundColor": "transparent",
+      "customExtensionsPath": "build/store-startup.xml",
+      "minVersion": "10.0.17763.0",
+      "maxVersionTested": "10.0.26100.0",
+      "artifactName": "twitchclanhub-store.${ext}"
     },
     "mac": {
       "target": "dmg",

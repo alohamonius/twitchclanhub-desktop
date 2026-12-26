@@ -25,12 +25,15 @@ const TEXTS = {
 		'menu.display': 'Екран {number} ({width}×{height})',
 		'menu.openAtLogin.mac': 'Запускати при вході в систему',
 		'menu.openAtLogin.windows': 'Запускати з Windows',
+		'menu.openAtLogin.store': 'Запускати з Windows…',
 		'menu.language': 'Мова (Language)',
 		'menu.language.auto': 'Як у системі',
 		'menu.support': 'Підтримка',
 		'menu.clearCache': 'Очистити кеш',
 		'menu.copyLogs': 'Скопіювати логи',
 		'menu.openLogs': 'Відкрити папку з логами',
+		'menu.contentRules': 'Правила щодо контенту',
+		'menu.reportContent': 'Поскаржитися на контент…',
 		'menu.dashboard': 'Відкрити панель',
 		'menu.quit': 'Вийти',
 
@@ -41,6 +44,7 @@ const TEXTS = {
 		'topic.alerts': 'Меми й звуки від глядачів',
 
 		'update.unsupported': 'Версія {current} · завантажити нову',
+		'update.store': 'Версія {current} · оновлює Microsoft Store',
 		'update.checking': 'Версія {current} · перевіряю оновлення…',
 		'update.downloading': 'Версія {current} · завантажую {version} {percent}%',
 		'update.verifying': 'Версія {current} · перевіряю підпис {version}…',
@@ -65,6 +69,10 @@ const TEXTS = {
 		'notify.cacheFailed': 'Не вдалося очистити кеш.',
 		'notify.testAlertFailed': 'Не вдалося показати тестовий алерт. Спробуйте ще раз за кілька секунд.',
 		'notify.logsCopied': 'Логи скопійовано. Вставте їх у повідомлення в підтримку.',
+		'notify.reportFailed': 'Не вдалося відкрити пошту. Напишіть на {address}.',
+
+		'report.subject': 'Скарга на контент',
+		'report.body': 'Канал:\nЩо показали (мем, звук, текст):\nКоли:\nХто надіслав, якщо відомо:\nЩо не так:\n',
 
 		'testAlert.title': 'Тестовий алерт',
 		'testAlert.body': 'Програма показує алерти на цьому екрані. Вигляд справжніх алертів задає ваш канал.',
@@ -88,12 +96,15 @@ const TEXTS = {
 		'menu.display': 'Display {number} ({width}×{height})',
 		'menu.openAtLogin.mac': 'Open at login',
 		'menu.openAtLogin.windows': 'Start with Windows',
+		'menu.openAtLogin.store': 'Start with Windows…',
 		'menu.language': 'Language (Мова)',
 		'menu.language.auto': 'Same as system',
 		'menu.support': 'Support',
 		'menu.clearCache': 'Clear cache',
 		'menu.copyLogs': 'Copy logs',
 		'menu.openLogs': 'Open log folder',
+		'menu.contentRules': 'Content rules',
+		'menu.reportContent': 'Report content…',
 		'menu.dashboard': 'Open dashboard',
 		'menu.quit': 'Quit',
 
@@ -104,6 +115,7 @@ const TEXTS = {
 		'topic.alerts': 'Memes and sounds from viewers',
 
 		'update.unsupported': 'Version {current} · download the latest',
+		'update.store': 'Version {current} · updated by Microsoft Store',
 		'update.checking': 'Version {current} · checking for updates…',
 		'update.downloading': 'Version {current} · downloading {version} {percent}%',
 		'update.verifying': 'Version {current} · checking the signature of {version}…',
@@ -128,6 +140,10 @@ const TEXTS = {
 		'notify.cacheFailed': 'Couldn’t clear the cache.',
 		'notify.testAlertFailed': 'Couldn’t show the test alert. Try again in a few seconds.',
 		'notify.logsCopied': 'Logs copied. Paste them into your message to support.',
+		'notify.reportFailed': 'Couldn’t open your email app. Write to {address}.',
+
+		'report.subject': 'Content report',
+		'report.body': 'Channel:\nWhat was shown (meme, sound, text):\nWhen:\nWho sent it, if you know:\nWhat is wrong:\n',
 
 		'testAlert.title': 'Test alert',
 		'testAlert.body': 'The app shows alerts on this screen. Your channel sets how the real ones look.',

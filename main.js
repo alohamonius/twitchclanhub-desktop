@@ -17,11 +17,13 @@ const { createOverlay } = require('./overlay.js');
 const { createPageLoad } = require('./page-load.js');
 const { SCREEN_TOPICS, keptSkips } = require('./screen-topics.js');
 const { verifyDownload } = require('./signature.js');
+const { STARTUP_SETTINGS, STORE_UPDATES, packagedPath } = require('./store.js');
 const { showTestAlert } = require('./test-alert.js');
 const { createUpdater } = require('./updater.js');
 
 const BASE = (process.env.TCH_BASE || 'https://twitchclanhub.com').replace(/\/$/, '');
 // The effect kinds fx.html can draw (packages/shared/src/effects.ts), with the names the streamer sees.
+const CONTACT = 'hello@twitchclanhub.com'; // the contact address in the site's terms
 const PARTITION = 'persist:overlay';
 
 const defaults = { muted: false, skip: [], display: null, language: null }; // language null: same as system
@@ -80,9 +82,12 @@ const pageLoad = createPageLoad({
 // An update installs only on the streamer's click and only with the release key's signature (signature.js).
 const REPO = 'https://github.com/alohamonius/twitchclanhub-desktop';
 const RELEASES = `${REPO}/releases/latest`;
+// The Microsoft Store updates its own build, which must not replace itself.
+const STORE = process.windowsStore === true;
+const selfUpdating = process.platform === 'win32' && app.isPackaged && !STORE;
 const updater = createUpdater({
-	autoUpdater: process.platform === 'win32' && app.isPackaged ? require('electron-updater').autoUpdater : null,
-	supported: process.platform === 'win32' && app.isPackaged,
+	autoUpdater: selfUpdating ? require('electron-updater').autoUpdater : null,
+	supported: selfUpdating,
 	verify: (info) => verifyDownload(info, { repo: REPO, fetchImpl: (url, init) => net.fetch(url, init) }),
 	log: (message) => note(message),
 	onChange: (state) => {
@@ -234,11 +239,20 @@ async function testAlert() {
 
 /** What support needs first: version, system, state, then the newest log lines. No token, no key. */
 function supportText() {
-	const head = [`twitchclanhub desktop ${app.getVersion()}`, `${process.platform} ${os.release()} ${process.arch}`, `electron ${process.versions.electron}`, `server ${BASE}`, `state ${pairing ? 'pairing' : status}, ${token ? 'signed in' : 'not signed in'}, updates ${updater.state.phase}${updater.state.message ? ` (${updater.state.message})` : ''}`, `muted ${config.muted}, hidden effects: ${config.skip.join(',') || 'none'}`];
+	const head = [`twitchclanhub desktop ${app.getVersion()}`, `${process.platform} ${os.release()} ${process.arch}`, `electron ${process.versions.electron}${STORE ? ', Microsoft Store' : ''}`, `server ${BASE}`, `state ${pairing ? 'pairing' : status}, ${token ? 'signed in' : 'not signed in'}, updates ${updater.state.phase}${updater.state.message ? ` (${updater.state.message})` : ''}`, `muted ${config.muted}, hidden effects: ${config.skip.join(',') || 'none'}`];
 	return `${head.join('\n')}\n\n${log.tail(300)}`;
 }
 function copyLogs() { clipboard.writeText(supportText()); note('logs copied to the clipboard'); notify(t('notify.logsCopied')); }
-function openLogFolder() { shell.openPath(log.dir).catch(() => undefined); }
+/** What viewers may send is ruled by the site's terms; a report is an email to its contact address, sent by the streamer. */
+function openContentRules() { shell.openExternal(`${BASE}/terms`).catch(() => undefined); }
+function reportContent() {
+	const query = `subject=${encodeURIComponent(t('report.subject'))}&body=${encodeURIComponent(t('report.body').replace(/\n/g, '\r\n'))}`;
+	shell.openExternal(`mailto:${CONTACT}?${query}`).catch(() => notify(t('notify.reportFailed', { address: CONTACT })));
+}
+function openLogFolder() {
+	const packaged = STORE ? packagedPath({ dir: log.dir, execPath: process.execPath, appData: app.getPath('appData'), localAppData: process.env.LOCALAPPDATA }) : null;
+	shell.openPath(packaged && fs.existsSync(packaged) ? packaged : log.dir).catch(() => undefined);
+}
 
 function menu() {
 	const displays = screen.getAllDisplays();
@@ -257,7 +271,8 @@ function menu() {
 			click: (item) => { config.skip = keptSkips(item.checked ? config.skip.filter((k) => k !== topic) : [...config.skip, topic]); saveConfig(); showOverlay(); },
 		})) },
 		{ label: t('menu.monitor'), submenu: displays.map((d, i) => ({ label: t('menu.display', { number: i + 1, width: d.bounds.width, height: d.bounds.height }), type: 'radio', checked: d.id === current, click: () => { config.display = d.id; saveConfig(); showOverlay(); } })) },
-		{ label: t(process.platform === 'darwin' ? 'menu.openAtLogin.mac' : 'menu.openAtLogin.windows'), type: 'checkbox', checked: app.getLoginItemSettings().openAtLogin, click: (item) => app.setLoginItemSettings({ openAtLogin: item.checked }) },
+		STORE ? { label: t('menu.openAtLogin.store'), click: () => void shell.openExternal(STARTUP_SETTINGS) }
+			: { label: t(process.platform === 'darwin' ? 'menu.openAtLogin.mac' : 'menu.openAtLogin.windows'), type: 'checkbox', checked: app.getLoginItemSettings().openAtLogin, click: (item) => app.setLoginItemSettings({ openAtLogin: item.checked }) },
 		{ label: t('menu.language'), submenu: [[null, t('menu.language.auto')], ...LANGUAGES].map(([code, label]) => ({
 			label, type: 'radio', checked: code === (LANGUAGES.some(([known]) => known === config.language) ? config.language : null), click: () => setLanguage(code),
 		})) },
@@ -267,6 +282,9 @@ function menu() {
 			{ label: t('menu.clearCache'), click: () => void clearCache() },
 			{ label: t('menu.copyLogs'), click: copyLogs },
 			{ label: t('menu.openLogs'), click: openLogFolder },
+			{ type: 'separator' },
+			{ label: t('menu.contentRules'), click: openContentRules },
+			{ label: t('menu.reportContent'), click: reportContent },
 		] },
 		{ label: t('menu.dashboard'), click: () => shell.openExternal(`${BASE}/dashboard`) },
 		{ label: t('menu.quit'), click: () => app.quit() },
@@ -275,6 +293,7 @@ function menu() {
 
 /** The tray's update line: the state of the updater, or a link to the releases where it cannot update itself. */
 function updateItem() {
+	if (STORE) return { label: t('update.store', { current: app.getVersion() }), click: () => void shell.openExternal(STORE_UPDATES) };
 	const { phase, version, percent } = updater.state;
 	const label = t(`update.${phase}`, { current: app.getVersion(), version, percent: percent ?? 0 });
 	if (phase === 'unsupported') return { label, click: () => shell.openExternal(RELEASES) };
@@ -294,7 +313,7 @@ else {
 		log = createLog({ dir: path.join(app.getPath('userData'), 'logs') });
 		process.on('uncaughtException', (error) => note(`uncaught: ${error?.stack ?? error}`));
 		loadConfig(); token = loadToken();
-		note(`started ${app.getVersion()} on ${process.platform} ${os.release()} ${process.arch}, electron ${process.versions.electron}, server ${BASE}, ${token ? 'signed in' : 'not signed in'}`);
+		note(`started ${app.getVersion()} on ${process.platform} ${os.release()} ${process.arch}, electron ${process.versions.electron}${STORE ? ', Microsoft Store' : ''}, server ${BASE}, ${token ? 'signed in' : 'not signed in'}`);
 		// macOS: a template image (black letters, @2x beside it) the menu bar tints itself; Windows: an .ico
 		// with a size for every scaling. All three come from assets/icon.svg (npm run icons).
 		const trayIcon = process.platform === 'darwin' ? 'trayTemplate.png' : process.platform === 'win32' ? 'tray.ico' : 'tray.png';

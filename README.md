@@ -11,7 +11,7 @@
 - Перевірка: у треї «Показати тестовий алерт» показує зразок зі звуком на обраному моніторі. Його малює сама програма, тож він перевіряє вікно поверх гри, а не доставку алертів із сервера.
 - Оновлення: на Windows програма сама перевіряє нову версію (при старті й кожні 6 годин) і докачує її, але ставить лише тоді, коли ви оберете в треї «Перезапустити й оновити». Перед цим вона перевіряє наш підпис на завантаженому файлі: версію без підпису або з чужим підписом програма не встановить, навіть якщо хтось підмінить її на GitHub. На macOS поки вручну (автооновлення потребує підпису Apple): пункт у треї веде на сторінку релізів.
 - Мова: українська або англійська, за мовами системи. Змінити вручну: у треї «Мова (Language)».
-- Підтримка (меню в треї → «Підтримка»): «Очистити кеш» (підключення до каналу лишається), «Скопіювати логи» (версія, система, стан і останні рядки журналу в буфер, без токена й ключів) і «Відкрити папку з логами».
+- Підтримка (меню в треї → «Підтримка»): «Очистити кеш» (підключення до каналу лишається), «Скопіювати логи» (версія, система, стан і останні рядки журналу в буфер, без токена й ключів), «Відкрити папку з логами», «Правила щодо контенту» (умови на сайті) і «Поскаржитися на контент…» (лист на hello@twitchclanhub.com, який надсилаєте ви).
 - Гра має бути у віконному режимі без рамки (borderless). У повноекранному (exclusive) Windows ховає будь-який оверлей. На macOS вікно лежить поверх повноекранних програм.
 
 Це оболонка: вікно відкриває сторінку `/screen` вашого каналу. Логіки ефектів тут немає (лише зразок для перевірки, `test-alert.js`). Токен зберігається в сховищі ОС (DPAPI на Windows) і передається лише заголовком Authorization, ніколи в адресі.
@@ -20,6 +20,7 @@
 npm install && npm start      # запуск
 npm test                      # тести розбору посилань
 npm run dist:win              # інсталятор Windows (на Windows)
+npm run dist:store            # пакет для Microsoft Store (на Windows)
 npm run dist:mac              # універсальний DMG (на macOS)
 npm run icons                 # іконки в assets/ з assets/icon.svg (логотип сайту)
 ```
@@ -34,6 +35,16 @@ npm run icons                 # іконки в assets/ з assets/icon.svg (ло
 
 Ключ створено один раз командою `npm run release-key`. Його копія має лежати в менеджері паролів (Keychain Access, «twitchclanhub-desktop release key», Show password). Без ключа встановлені програми більше не оновляться самі, лише перевстановленням із сайту. Заміна ключа: новий ключ і старий разом у `RELEASE_KEYS`, один реліз підписаний старим, далі лише новий.
 
+### Microsoft Store
+
+Та сама програма, окремий пакет. Його підписує Microsoft, тому Windows не показує попередження, а оновлення ставить Store.
+
+1. Один раз: у Partner Center відкрити «View app identity details» і перенести значення в `build.appx` у `package.json`: `identityName` (Package/Identity/Name), `publisher` (Package/Identity/Publisher), `publisherDisplayName` (PublisherDisplayName), а також `displayName` (назва, зарезервована в Store). Зараз там заглушки, і Store такий пакет не прийме.
+2. На кожен тег `store.yml` збирає пакет, пробує його встановити й запустити та лишає файл `twitchclanhub-store.appx` в артефактах запуску (`microsoft-store`).
+3. Завантажити цей файл у Partner Center як нову подачу. На GitHub-реліз він не йде, і `sign-release` його не стосується.
+
+Store не приймає версій, що починаються з 0, тому перше число там на одиницю більше: 0.6.4 у Store це 1.6.4.
+
 ## English
 
 A small tray app for Windows and macOS that shows your channel's alerts and effects over your game, on your own screen.
@@ -45,7 +56,7 @@ It works alongside OBS (which shows the effects to your viewers), not instead of
 - Checking: “Show test alert” in the tray shows a sample with sound on the chosen monitor. The app draws it itself, so it checks the window over the game, not whether alerts arrive from the server.
 - Language: English or Ukrainian, following your system's languages. To change it by hand, use “Language (Мова)” in the tray.
 - Updates: on Windows the app checks for a new version by itself (at start and every 6 hours) and downloads it, but installs it only when you choose “Restart and update” in the tray. Before that it checks our signature on the downloaded file: a version with no signature, or with someone else's, is not installed, even if somebody replaces it on GitHub. On macOS updating is manual for now (automatic updates need an Apple signature): the tray item opens the releases page.
-- Support (tray menu → “Support”): “Clear cache” (you stay connected to the channel), “Copy logs” (version, system, state and the latest log lines to the clipboard, with no token or keys) and “Open log folder”.
+- Support (tray menu → “Support”): “Clear cache” (you stay connected to the channel), “Copy logs” (version, system, state and the latest log lines to the clipboard, with no token or keys), “Open log folder”, “Content rules” (the terms on the site) and “Report content…” (an email to hello@twitchclanhub.com that you send yourself).
 - Run the game in borderless windowed mode. In exclusive fullscreen Windows hides every overlay. On macOS the window stays above fullscreen apps.
 
 This is a shell: its window opens your channel's `/screen` page, and there is no effect logic here (only the sample for checking, `test-alert.js`). The token is kept in the OS's secret store (DPAPI on Windows) and is sent only in the Authorization header, never in an address.
@@ -54,6 +65,7 @@ This is a shell: its window opens your channel's `/screen` page, and there is no
 npm install && npm start      # run
 npm test                      # tests
 npm run dist:win              # Windows installer (on Windows)
+npm run dist:store            # Microsoft Store package (on Windows)
 npm run dist:mac              # universal DMG (on macOS)
 npm run icons                 # icons in assets/ from assets/icon.svg
 ```
