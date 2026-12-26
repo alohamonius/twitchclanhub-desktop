@@ -139,12 +139,21 @@ function startupCommand() {
 
 // ---- the checks
 
+/** The key safeStorage encrypts the token with, in Chromium's Local State: a short mark of it, or null. */
+function storageKey() {
+	try { const key = JSON.parse(fs.readFileSync(path.join(USER_DATA, 'Local State'), 'utf8')).os_crypt?.encrypted_key; return key ? crypto.createHash('sha256').update(key).digest('hex').slice(0, 8) : null; } catch { return null; }
+}
+const tokenFile = () => { try { const data = fs.readFileSync(path.join(USER_DATA, 'device.bin')); return `${data.length} bytes, ${data.subarray(0, 3)}`; } catch { return 'none'; } };
+const showSignIn = (when) => console.log(`   ${when}: storage key ${storageKey()}, token file ${tokenFile()}`);
+
 async function updateFrom(old, version) {
 	step(`${old.version}, the released version: installed, connected, set up`);
 	const exe = await install(old.file, old.version);
 	const app = await start(exe);
+	showSignIn('before connecting');
 	server.approved = true;
 	await app.connected();
+	for (let i = 0; i < 15; i++) { showSignIn(`connected ${i} s ago`); await sleep(1000); }
 	await app.click('menu.mute');
 	await app.click('topic.follow');
 	await app.click('menu.openAtLogin.windows');
@@ -173,9 +182,16 @@ async function updateFrom(old, version) {
 	await app.run((_electron, load, key) => { load('./signature.js').RELEASE_KEYS.push(key); }, rawPublicKey(privateKey));
 	assert.match(await settled(), /signed by the release key, ready/);
 	const from = logText().length;
+	showSignIn('before the update');
 	await app.click('update.ready');
 	const line = await logged(`started ${version} `, from, 180);
 	console.log(`   ${line}`);
+	showSignIn('after the update');
+	if (!/, signed in/.test(line)) {
+		const look = await start(exe);
+		console.log(await look.run(({ safeStorage, app: a }) => { const f = process.mainModule.require('node:path').join(a.getPath('userData'), 'device.bin'); try { return `readable now, ${safeStorage.decryptString(process.mainModule.require('node:fs').readFileSync(f)).length}`; } catch (error) { return `available ${safeStorage.isEncryptionAvailable()}: ${error.stack}`; } }));
+		showSignIn('new version, second start');
+	}
 	assert.match(line, /, signed in/, 'the connection to the channel survived');
 	await sleep(3000);
 	assert.equal(running(), exe, 'the new version runs from where the old one was');
