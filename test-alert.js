@@ -9,7 +9,6 @@
 
 const TEST_ALERT_MS = 6_000;
 const TEST_ALERT_WORLD = 1001; // any id but 0 (the page) and 999 (Electron's own contextIsolation world)
-const TEXT = { title: 'Тестовий алерт', body: 'Програма показує алерти на цьому екрані. Вигляд справжніх алертів задає ваш канал.' };
 
 /** Runs in the page, so it may use nothing from this file but its arguments. */
 function drawTestAlert({ title, body, ms }) {
@@ -49,11 +48,11 @@ function drawTestAlert({ title, body, ms }) {
 	return true;
 }
 
-/** Shows the card in this window (a BrowserWindow). Resolves true once it is drawn, false when it could not be. */
-async function showTestAlert(window, { log = () => {} } = {}) {
+/** Shows the card, with these texts, in this window (a BrowserWindow). Resolves true once it is drawn, false when it could not be. */
+async function showTestAlert(window, { title, body, log = () => {} }) {
 	if (!window) return false;
 	try {
-		const code = `(${drawTestAlert})(${JSON.stringify({ ...TEXT, ms: TEST_ALERT_MS })})`;
+		const code = `(${drawTestAlert})(${JSON.stringify({ title, body, ms: TEST_ALERT_MS })})`;
 		return (await window.webContents.executeJavaScriptInIsolatedWorld(TEST_ALERT_WORLD, [{ code }])) === true;
 	} catch (error) {
 		log(`test alert failed: ${error?.message ?? error}`);

@@ -6,18 +6,13 @@
 // Until 0.6.4 the menu listed kinds the site removed on 2026-10-25 (banners, emoji rain, stickers), so it hid
 // nothing. A skip saved then names one of those: it is dropped on load, as it never matches anything again.
 
-const SCREEN_TOPICS = [
-	['donation', 'Донати'],
-	['follow', 'Фоловери й підписки'],
-	['raid', 'Рейди'],
-	['shoutout', 'Шатаути'],
-	['alerts', 'Меми й звуки від глядачів'],
-];
+// The menu's order; the names the streamer sees are `topic.*` in i18n.js.
+const SCREEN_TOPICS = ['donation', 'follow', 'raid', 'shoutout', 'alerts'];
 
 /** The saved skips this menu still has, each once, in the menu's order; anything else is gone. */
 function keptSkips(skip) {
 	if (!Array.isArray(skip)) return [];
-	return SCREEN_TOPICS.map(([topic]) => topic).filter((topic) => skip.includes(topic));
+	return SCREEN_TOPICS.filter((topic) => skip.includes(topic));
 }
 
 module.exports = { SCREEN_TOPICS, keptSkips };

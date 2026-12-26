@@ -1,5 +1,7 @@
 # twitchclanhub desktop
 
+[English](#english)
+
 Міні-програма в треї для Windows і macOS: показує алерти й ефекти вашого каналу поверх гри, на вашому екрані.
 Працює разом з OBS (він показує ефекти глядачам), а не замість нього.
 
@@ -8,6 +10,7 @@
 - Підключення: у треї «Підключити до каналу», програма покаже код. Введіть його в панелі twitchclanhub у картці «Програма». Ключа OBS програма не бачить: вона отримує власний токен, який видно в панелі й який можна вимкнути там же («Вийти»).
 - Перевірка: у треї «Показати тестовий алерт» показує зразок зі звуком на обраному моніторі. Його малює сама програма, тож він перевіряє вікно поверх гри, а не доставку алертів із сервера.
 - Оновлення: на Windows програма сама перевіряє нову версію (при старті й кожні 6 годин) і докачує її, але ставить лише тоді, коли ви оберете в треї «Перезапустити й оновити». Перед цим вона перевіряє наш підпис на завантаженому файлі: версію без підпису або з чужим підписом програма не встановить, навіть якщо хтось підмінить її на GitHub. На macOS поки вручну (автооновлення потребує підпису Apple): пункт у треї веде на сторінку релізів.
+- Мова: українська або англійська, за мовами системи. Змінити вручну: у треї «Мова (Language)».
 - Підтримка (меню в треї → «Підтримка»): «Очистити кеш» (підключення до каналу лишається), «Скопіювати логи» (версія, система, стан і останні рядки журналу в буфер, без токена й ключів) і «Відкрити папку з логами».
 - Гра має бути у віконному режимі без рамки (borderless). У повноекранному (exclusive) Windows ховає будь-який оверлей. На macOS вікно лежить поверх повноекранних програм.
 
@@ -30,5 +33,31 @@ npm run icons                 # іконки в assets/ з assets/icon.svg (ло
 3. На Mac, у Terminal: `npm run sign-release -- vX.Y.Z`. Скрипт перевіряє, що тег стоїть на коміті з `main`, файли завантажив CI, а хеш збігається з `latest.yml`. Потім підписує інсталятор (macOS попросить пароль: «Allow», не «Always Allow»), додає `twitchclanhub-setup.exe.sig`, публікує реліз і перевіряє підпис за публічним посиланням, як це зробить програма. `--dry-run` лише підписує в тимчасову папку.
 
 Ключ створено один раз командою `npm run release-key`. Його копія має лежати в менеджері паролів (Keychain Access, «twitchclanhub-desktop release key», Show password). Без ключа встановлені програми більше не оновляться самі, лише перевстановленням із сайту. Заміна ключа: новий ключ і старий разом у `RELEASE_KEYS`, один реліз підписаний старим, далі лише новий.
+
+## English
+
+A small tray app for Windows and macOS that shows your channel's alerts and effects over your game, on your own screen.
+It works alongside OBS (which shows the effects to your viewers), not instead of it.
+
+- Download: [Releases](../../releases/latest): `twitchclanhub-setup.exe` (Windows) or `twitchclanhub-mac.dmg` (macOS, Apple Silicon and Intel).
+- These are standalone installers, not from a store. The builds are not signed yet: Windows will warn about an unknown publisher (More info → Run anyway), and macOS will ask you to open the app with right click → Open.
+- Connecting: choose “Connect to channel” in the tray and the app shows a code. Enter it in your twitchclanhub dashboard, in the desktop app card. The app never sees your OBS key: it gets a token of its own, which you can see and turn off in the dashboard.
+- Checking: “Show test alert” in the tray shows a sample with sound on the chosen monitor. The app draws it itself, so it checks the window over the game, not whether alerts arrive from the server.
+- Language: English or Ukrainian, following your system's languages. To change it by hand, use “Language (Мова)” in the tray.
+- Updates: on Windows the app checks for a new version by itself (at start and every 6 hours) and downloads it, but installs it only when you choose “Restart and update” in the tray. Before that it checks our signature on the downloaded file: a version with no signature, or with someone else's, is not installed, even if somebody replaces it on GitHub. On macOS updating is manual for now (automatic updates need an Apple signature): the tray item opens the releases page.
+- Support (tray menu → “Support”): “Clear cache” (you stay connected to the channel), “Copy logs” (version, system, state and the latest log lines to the clipboard, with no token or keys) and “Open log folder”.
+- Run the game in borderless windowed mode. In exclusive fullscreen Windows hides every overlay. On macOS the window stays above fullscreen apps.
+
+This is a shell: its window opens your channel's `/screen` page, and there is no effect logic here (only the sample for checking, `test-alert.js`). The token is kept in the OS's secret store (DPAPI on Windows) and is sent only in the Authorization header, never in an address.
+
+```
+npm install && npm start      # run
+npm test                      # tests
+npm run dist:win              # Windows installer (on Windows)
+npm run dist:mac              # universal DMG (on macOS)
+npm run icons                 # icons in assets/ from assets/icon.svg
+```
+
+Texts live in `i18n.js`, each in both languages; a test fails if one is missing.
 
 MIT

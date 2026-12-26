@@ -11,6 +11,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { app, BrowserWindow, Menu, Notification, Tray, clipboard, nativeImage, net, safeStorage, screen, session, shell } = require('electron');
 const { pairDevice, PairingError } = require('./flow.js');
+const { LANGUAGES, pickLanguage, translate } = require('./i18n.js');
 const { createLog } = require('./log.js');
 const { createOverlay } = require('./overlay.js');
 const { createPageLoad } = require('./page-load.js');
@@ -23,11 +24,11 @@ const BASE = (process.env.TCH_BASE || 'https://twitchclanhub.com').replace(/\/$/
 // The effect kinds fx.html can draw (packages/shared/src/effects.ts), with the names the streamer sees.
 const PARTITION = 'persist:overlay';
 
-const defaults = { muted: false, skip: [], display: null };
+const defaults = { muted: false, skip: [], display: null, language: null }; // language null: same as system
 let config = { ...defaults };
 let token = null;
 let tray = null;
-let pairing = null; // { window, cancelled }
+let pairing = null; // { window, cancelled, render }
 let status = 'unpaired';
 let checkTimer = null;
 let log = { write() {}, tail: () => '', dir: '' }; // a real log from whenReady on
@@ -57,12 +58,16 @@ function saveToken(value) {
 
 function note(message) { log.write(message); }
 
+/** A text for the streamer (i18n.js), in the language of the moment. */
+function t(key, values) { return translate(pickLanguage(config.language, app.getPreferredSystemLanguages()), key, values); }
+function setLanguage(language) { config.language = language; saveConfig(); pairing?.render?.(); refresh(); }
+
 // The overlay window, one per sign-in (overlay.js); makeOverlayWindow below builds it when asked.
 const overlay = createOverlay({ createWindow: makeOverlayWindow, log: note });
 const pageLoad = createPageLoad({
 	log: note,
 	onLoaded: () => { overlay.loaded(); status = 'connected'; refresh(); },
-	onSignedOut: () => signedOut('Програму відключено від каналу. Підключіть її знову в треї.'),
+	onSignedOut: signedOut,
 	onFailed: (kind) => {
 		const delay = overlay.failed();
 		if (delay !== null) note(`next try in ${Math.round(delay / 1000)} s`);
@@ -81,7 +86,7 @@ const updater = createUpdater({
 	verify: (info) => verifyDownload(info, { repo: REPO, fetchImpl: (url, init) => net.fetch(url, init) }),
 	log: (message) => note(message),
 	onChange: (state) => {
-		if (state.phase === 'ready') notify(`Нова версія ${state.version} завантажена й перевірена. Щоб оновити, оберіть у треї «Перезапустити й оновити».`);
+		if (state.phase === 'ready') notify(t('notify.updateReady', { version: state.version }));
 		refresh();
 	},
 });
@@ -97,15 +102,15 @@ function stopChecks() { if (checkTimer) clearInterval(checkTimer); checkTimer = 
 function startChecks() {
 	if (checkTimer) return;
 	checkTimer = setInterval(async () => {
-		try { const response = await fetch(`${BASE}/screen`, { headers: { Authorization: `Bearer ${token}` } }); if (response.status === 404) signedOut('Програму відключено від каналу. Підключіть її знову в треї.'); } catch { /* offline: the page retries */ }
+		try { const response = await fetch(`${BASE}/screen`, { headers: { Authorization: `Bearer ${token}` } }); if (response.status === 404) signedOut(); } catch { /* offline: the page retries */ }
 	}, 60_000);
 }
 
 /** The token is wrong or ended in the dashboard: forget it, say so, and wait to be paired again. */
-function signedOut(reason) {
-	note(`signed out: ${reason}`);
+function signedOut() {
+	note('signed out: the server no longer accepts this device');
 	stopChecks(); overlay.close(); saveToken(null); status = 'unpaired'; refresh();
-	notify(reason);
+	notify(t('notify.signedOut'));
 }
 
 function overlayUrl() {
@@ -159,43 +164,45 @@ function showOverlay() {
 	startChecks();
 }
 
-const PAIR_MESSAGES = { expired: 'Код застарів. Спробуйте підключитися ще раз.', unreachable: 'Немає зв’язку з twitchclanhub.', bad_response: 'Сервер відповів несподівано. Спробуйте пізніше.' };
+const PAIR_ERRORS = ['expired', 'unreachable', 'bad_response'];
 
 function pairingPage(code, verifyUrl) {
 	const safe = (text) => String(text).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
-	return `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+	return `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><html lang="${pickLanguage(config.language, app.getPreferredSystemLanguages())}"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
 <body style="margin:0;font:15px system-ui,sans-serif;background:#0e0e10;color:#efeff1;display:grid;place-items:center;height:100vh;text-align:center">
-<main style="padding:24px"><p style="color:#adadb8;margin:0 0 6px">Ваш код підключення</p>
+<main style="padding:24px"><p style="color:#adadb8;margin:0 0 6px">${safe(t('pairing.heading'))}</p>
 <p style="font:700 40px ui-monospace,monospace;letter-spacing:.12em;margin:0 0 14px;color:#ec5c32">${safe(code)}</p>
-<p style="color:#adadb8;max-width:360px;margin:0 auto 18px;line-height:1.5">Введіть його в панелі twitchclanhub у картці «Програма». Код діє 10 хвилин.</p>
-<a href="${safe(verifyUrl)}" style="display:inline-block;padding:11px 20px;border-radius:8px;background:#ec5c32;color:#fff;font-weight:700;text-decoration:none">Відкрити панель</a></main>`)}`;
+<p style="color:#adadb8;max-width:360px;margin:0 auto 18px;line-height:1.5">${safe(t('pairing.hint'))}</p>
+<a href="${safe(verifyUrl)}" style="display:inline-block;padding:11px 20px;border-radius:8px;background:#ec5c32;color:#fff;font-weight:700;text-decoration:none">${safe(t('pairing.open'))}</a></main>`)}`;
 }
 
 async function startPairing() {
 	if (pairing) { pairing.window?.focus(); return; }
-	const current = { window: null, cancelled: false };
+	const current = { window: null, cancelled: false, render: null };
 	pairing = current;
 	refresh();
 	try {
 		const result = await pairDevice({
 			base: BASE, name: os.hostname(), isCancelled: () => current.cancelled,
 			onCode: ({ userCode, verifyUrl }) => {
-				const window = new BrowserWindow({ width: 440, height: 320, resizable: false, minimizable: false, maximizable: false, autoHideMenuBar: true, title: 'Підключення до каналу', backgroundColor: '#0e0e10', webPreferences: { sandbox: true, contextIsolation: true } });
+				const window = new BrowserWindow({ width: 440, height: 320, resizable: false, minimizable: false, maximizable: false, autoHideMenuBar: true, title: t('pairing.title'), backgroundColor: '#0e0e10', webPreferences: { sandbox: true, contextIsolation: true } });
 				current.window = window;
 				window.on('closed', () => { current.cancelled = true; current.window = null; });
 				// Only our own panel opens, in the browser; the window itself never leaves its page.
 				window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 				window.webContents.on('will-navigate', (event, url) => { event.preventDefault(); if (url.startsWith(`${BASE}/`)) shell.openExternal(url); });
-				window.loadURL(pairingPage(userCode, verifyUrl));
+				// Again when the language changes while the code is on the screen.
+				current.render = () => { if (!window.isDestroyed()) { window.setTitle(t('pairing.title')); window.loadURL(pairingPage(userCode, verifyUrl)).catch(() => undefined); } };
+				current.render();
 			},
 		});
 		note('paired: a device token was received');
 		saveToken(result);
-		notify('Підключено. Ефекти з’являться поверх гри. Перевірити можна в треї: «Показати тестовий алерт».');
+		notify(t('notify.connected'));
 		showOverlay();
 	} catch (error) {
 		note(`pairing ended: ${error?.reason ?? error?.message ?? 'unknown'}`);
-		if (!(error instanceof PairingError && error.reason === 'cancelled')) notify(PAIR_MESSAGES[error?.reason] ?? 'Не вдалося підключитися.');
+		if (!(error instanceof PairingError && error.reason === 'cancelled')) notify(t(PAIR_ERRORS.includes(error?.reason) ? `pairing.${error.reason}` : 'pairing.failed'));
 	} finally {
 		if (current.window && !current.window.isDestroyed()) current.window.destroy();
 		if (pairing === current) pairing = null;
@@ -211,18 +218,18 @@ async function clearCache() {
 		await wire.clearStorageData({ storages: ['cachestorage', 'serviceworkers', 'localstorage', 'indexdb', 'filesystem', 'shadercache'] });
 		note('cache cleared');
 		overlay.reload();
-		notify('Кеш очищено. Підключення до каналу збережено.');
+		notify(t('notify.cacheCleared'));
 	} catch (error) {
 		note(`cache clear failed: ${error?.message ?? error}`);
-		notify('Не вдалося очистити кеш.');
+		notify(t('notify.cacheFailed'));
 	}
 }
 
 /** A sample alert on the chosen monitor, so a streamer sees the overlay work before the first real one. */
 async function testAlert() {
 	overlay.reassert();
-	if (await showTestAlert(overlay.window, { log: note })) note('test alert shown');
-	else notify('Не вдалося показати тестовий алерт. Спробуйте ще раз за кілька секунд.');
+	if (await showTestAlert(overlay.window, { title: t('testAlert.title'), body: t('testAlert.body'), log: note })) note('test alert shown');
+	else notify(t('notify.testAlertFailed'));
 }
 
 /** What support needs first: version, system, state, then the newest log lines. No token, no key. */
@@ -230,55 +237,53 @@ function supportText() {
 	const head = [`twitchclanhub desktop ${app.getVersion()}`, `${process.platform} ${os.release()} ${process.arch}`, `electron ${process.versions.electron}`, `server ${BASE}`, `state ${pairing ? 'pairing' : status}, ${token ? 'signed in' : 'not signed in'}, updates ${updater.state.phase}${updater.state.message ? ` (${updater.state.message})` : ''}`, `muted ${config.muted}, hidden effects: ${config.skip.join(',') || 'none'}`];
 	return `${head.join('\n')}\n\n${log.tail(300)}`;
 }
-function copyLogs() { clipboard.writeText(supportText()); note('logs copied to the clipboard'); notify('Логи скопійовано. Вставте їх у повідомлення в підтримку.'); }
+function copyLogs() { clipboard.writeText(supportText()); note('logs copied to the clipboard'); notify(t('notify.logsCopied')); }
 function openLogFolder() { shell.openPath(log.dir).catch(() => undefined); }
-
-const STATUS_LABEL = { unpaired: 'Не підключено до каналу', connecting: 'Підключення…', connected: 'Підключено', offline: 'Немає зв’язку, пробую ще', server_error: 'Сервер відповідає з помилкою, пробую ще' };
 
 function menu() {
 	const displays = screen.getAllDisplays();
 	const current = targetDisplay().id;
 	const paired = token !== null;
 	return Menu.buildFromTemplate([
-		{ label: pairing ? 'Чекаю на підтвердження в панелі…' : STATUS_LABEL[status], enabled: false },
+		{ label: t(pairing ? 'status.pairing' : `status.${status}`), enabled: false },
 		{ type: 'separator' },
 		paired
-			? { label: 'Відключити від каналу', click: () => { stopChecks(); overlay.close(); saveToken(null); status = 'unpaired'; refresh(); } }
-			: { label: pairing ? 'Скасувати підключення' : 'Підключити до каналу', click: () => { if (pairing) { pairing.cancelled = true; } else void startPairing(); } },
-		{ label: 'Показати тестовий алерт', enabled: paired && status === 'connected', click: () => void testAlert() },
-		{ label: 'Вимкнути звук', type: 'checkbox', checked: config.muted, click: (item) => { config.muted = item.checked; saveConfig(); overlay.setMuted(config.muted); } },
-		{ label: 'Що показувати на моєму екрані', submenu: SCREEN_TOPICS.map(([topic, label]) => ({
-			label, type: 'checkbox', checked: !config.skip.includes(topic),
+			? { label: t('menu.disconnect'), click: () => { stopChecks(); overlay.close(); saveToken(null); status = 'unpaired'; refresh(); } }
+			: { label: t(pairing ? 'menu.cancelPairing' : 'menu.connect'), click: () => { if (pairing) { pairing.cancelled = true; } else void startPairing(); } },
+		{ label: t('menu.testAlert'), enabled: paired && status === 'connected', click: () => void testAlert() },
+		{ label: t('menu.mute'), type: 'checkbox', checked: config.muted, click: (item) => { config.muted = item.checked; saveConfig(); overlay.setMuted(config.muted); } },
+		{ label: t('menu.topics'), submenu: SCREEN_TOPICS.map((topic) => ({
+			label: t(`topic.${topic}`), type: 'checkbox', checked: !config.skip.includes(topic),
 			click: (item) => { config.skip = keptSkips(item.checked ? config.skip.filter((k) => k !== topic) : [...config.skip, topic]); saveConfig(); showOverlay(); },
 		})) },
-		{ label: 'Монітор', submenu: displays.map((d, i) => ({ label: `Екран ${i + 1} (${d.bounds.width}×${d.bounds.height})`, type: 'radio', checked: d.id === current, click: () => { config.display = d.id; saveConfig(); showOverlay(); } })) },
-		{ label: process.platform === 'darwin' ? 'Запускати при вході в систему' : 'Запускати з Windows', type: 'checkbox', checked: app.getLoginItemSettings().openAtLogin, click: (item) => app.setLoginItemSettings({ openAtLogin: item.checked }) },
+		{ label: t('menu.monitor'), submenu: displays.map((d, i) => ({ label: t('menu.display', { number: i + 1, width: d.bounds.width, height: d.bounds.height }), type: 'radio', checked: d.id === current, click: () => { config.display = d.id; saveConfig(); showOverlay(); } })) },
+		{ label: t(process.platform === 'darwin' ? 'menu.openAtLogin.mac' : 'menu.openAtLogin.windows'), type: 'checkbox', checked: app.getLoginItemSettings().openAtLogin, click: (item) => app.setLoginItemSettings({ openAtLogin: item.checked }) },
+		{ label: t('menu.language'), submenu: [[null, t('menu.language.auto')], ...LANGUAGES].map(([code, label]) => ({
+			label, type: 'radio', checked: code === (LANGUAGES.some(([known]) => known === config.language) ? config.language : null), click: () => setLanguage(code),
+		})) },
 		{ type: 'separator' },
 		updateItem(),
-		{ label: 'Підтримка', submenu: [
-			{ label: 'Очистити кеш', click: () => void clearCache() },
-			{ label: 'Скопіювати логи', click: copyLogs },
-			{ label: 'Відкрити папку з логами', click: openLogFolder },
+		{ label: t('menu.support'), submenu: [
+			{ label: t('menu.clearCache'), click: () => void clearCache() },
+			{ label: t('menu.copyLogs'), click: copyLogs },
+			{ label: t('menu.openLogs'), click: openLogFolder },
 		] },
-		{ label: 'Відкрити панель', click: () => shell.openExternal(`${BASE}/dashboard`) },
-		{ label: 'Вийти', click: () => app.quit() },
+		{ label: t('menu.dashboard'), click: () => shell.openExternal(`${BASE}/dashboard`) },
+		{ label: t('menu.quit'), click: () => app.quit() },
 	]);
 }
 
 /** The tray's update line: the state of the updater, or a link to the releases where it cannot update itself. */
 function updateItem() {
 	const { phase, version, percent } = updater.state;
-	if (phase === 'unsupported') return { label: `Версія ${app.getVersion()} · завантажити нову`, click: () => shell.openExternal(RELEASES) };
-	if (phase === 'checking') return { label: `Версія ${app.getVersion()} · перевіряю оновлення…`, enabled: false };
-	if (phase === 'downloading') return { label: `Версія ${app.getVersion()} · завантажую ${version ?? ''} ${percent ?? 0}%`, enabled: false };
-	if (phase === 'verifying') return { label: `Версія ${app.getVersion()} · перевіряю підпис ${version ?? ''}…`, enabled: false };
-	if (phase === 'ready') return { label: `Перезапустити й оновити до ${version}`, click: () => updater.installNow() };
-	if (phase === 'refused') return { label: `Версія ${app.getVersion()} · ${version} не пройшла перевірку підпису, ще раз`, click: () => void updater.check() };
-	if (phase === 'error') return { label: `Версія ${app.getVersion()} · оновлення не вдалось, ще раз`, click: () => void updater.check() };
-	return { label: `Версія ${app.getVersion()} · перевірити оновлення`, click: () => void updater.check() };
+	const label = t(`update.${phase}`, { current: app.getVersion(), version, percent: percent ?? 0 });
+	if (phase === 'unsupported') return { label, click: () => shell.openExternal(RELEASES) };
+	if (['checking', 'downloading', 'verifying'].includes(phase)) return { label, enabled: false };
+	if (phase === 'ready') return { label, click: () => updater.installNow() };
+	return { label, click: () => void updater.check() };
 }
 
-function refresh() { if (tray) { tray.setContextMenu(menu()); tray.setToolTip(`twitchclanhub · ${pairing ? 'підключення' : STATUS_LABEL[status]}`); } }
+function refresh() { if (tray) { tray.setContextMenu(menu()); tray.setToolTip(`twitchclanhub · ${t(pairing ? 'tooltip.pairing' : `status.${status}`)}`); } }
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {

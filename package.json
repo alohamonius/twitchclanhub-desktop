@@ -26,6 +26,7 @@
     "files": [
       "main.js",
       "flow.js",
+      "i18n.js",
       "log.js",
       "overlay.js",
       "page-load.js",

@@ -4,6 +4,8 @@ const vm = require('node:vm');
 const { test } = require('node:test');
 const { showTestAlert, TEST_ALERT_MS, TEST_ALERT_WORLD } = require('../test-alert.js');
 
+const TEXT = { title: 'Test alert', body: 'It works.' };
+
 /** Just enough of a page: elements with ids, a shadow root, and timers fired by hand. */
 function fakePage() {
 	const attached = [];
@@ -23,11 +25,11 @@ function fakePage() {
 
 test('the sample alert is drawn by code that stands alone in the page, and goes away by itself', async () => {
 	const { attached, timers, window } = fakePage();
-	assert.equal(await showTestAlert(window), true);
+	assert.equal(await showTestAlert(window, TEXT), true);
 	assert.equal(attached.length, 1);
 	const [heading, body] = attached[0].children[0].children;
-	assert.equal(heading.textContent, 'Тестовий алерт');
-	assert.ok(body.textContent.length > 0);
+	assert.equal(heading.textContent, TEXT.title);
+	assert.equal(body.textContent, TEXT.body);
 	const end = timers.find((t) => t.ms === TEST_ALERT_MS);
 	end.fn();
 	assert.equal(attached.length, 0);
@@ -35,17 +37,17 @@ test('the sample alert is drawn by code that stands alone in the page, and goes 
 
 test('a second click replaces the card, it does not stack another', async () => {
 	const { attached, window } = fakePage();
-	await showTestAlert(window);
+	await showTestAlert(window, TEXT);
 	const first = attached[0];
-	await showTestAlert(window);
+	await showTestAlert(window, TEXT);
 	assert.equal(attached.length, 1);
 	assert.notEqual(attached[0], first);
 });
 
 test('no window, or a page that refuses the code: false and a log line, never a throw', async () => {
-	assert.equal(await showTestAlert(null), false);
+	assert.equal(await showTestAlert(null, TEXT), false);
 	const lines = [];
 	const window = { webContents: { executeJavaScriptInIsolatedWorld: async () => { throw new Error('gone'); } } };
-	assert.equal(await showTestAlert(window, { log: (line) => lines.push(line) }), false);
+	assert.equal(await showTestAlert(window, { ...TEXT, log: (line) => lines.push(line) }), false);
 	assert.deepEqual(lines, ['test alert failed: gone']);
 });
