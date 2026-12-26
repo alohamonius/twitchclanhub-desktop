@@ -17,6 +17,7 @@ const { createOverlay } = require('./overlay.js');
 const { createPageLoad } = require('./page-load.js');
 const { SCREEN_TOPICS, keptSkips } = require('./screen-topics.js');
 const { verifyDownload } = require('./signature.js');
+const { showTestAlert } = require('./test-alert.js');
 const { createUpdater } = require('./updater.js');
 
 const BASE = (process.env.TCH_BASE || 'https://twitchclanhub.com').replace(/\/$/, '');
@@ -224,6 +225,13 @@ async function clearCache() {
 	}
 }
 
+/** A sample alert on the chosen monitor, so a streamer sees the overlay work before the first real one. */
+async function testAlert() {
+	overlay.reassert();
+	if (await showTestAlert(overlay.window, { title: t('testAlert.title'), body: t('testAlert.body'), log: note })) note('test alert shown');
+	else notify(t('notify.testAlertFailed'));
+}
+
 /** What support needs first: version, system, state, then the newest log lines. No token, no key. */
 function supportText() {
 	const head = [`twitchclanhub desktop ${app.getVersion()}`, `${process.platform} ${os.release()} ${process.arch}`, `electron ${process.versions.electron}`, `server ${BASE}`, `state ${pairing ? 'pairing' : status}, ${token ? 'signed in' : 'not signed in'}, updates ${updater.state.phase}${updater.state.message ? ` (${updater.state.message})` : ''}`, `muted ${config.muted}, hidden effects: ${config.skip.join(',') || 'none'}`];
@@ -242,6 +250,7 @@ function menu() {
 		paired
 			? { label: t('menu.disconnect'), click: () => { stopChecks(); overlay.close(); saveToken(null); status = 'unpaired'; refresh(); } }
 			: { label: t(pairing ? 'menu.cancelPairing' : 'menu.connect'), click: () => { if (pairing) { pairing.cancelled = true; } else void startPairing(); } },
+		{ label: t('menu.testAlert'), enabled: paired && status === 'connected', click: () => void testAlert() },
 		{ label: t('menu.mute'), type: 'checkbox', checked: config.muted, click: (item) => { config.muted = item.checked; saveConfig(); overlay.setMuted(config.muted); } },
 		{ label: t('menu.topics'), submenu: SCREEN_TOPICS.map((topic) => ({
 			label: t(`topic.${topic}`), type: 'checkbox', checked: !config.skip.includes(topic),

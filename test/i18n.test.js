@@ -25,7 +25,7 @@ test('no packaged module but i18n.js has Ukrainian text of its own, and every ke
 		const code = fs.readFileSync(path.join(root, name), 'utf8').split('\n').filter((line) => !/^\s*(\/\/|\/?\*)/.test(line)).join('\n'); // comments may quote the menu
 		assert.doesNotMatch(code, /\p{Script=Cyrillic}/u, `${name}: move the text to i18n.js, in both languages`);
 	}
-	const keys = [...main.matchAll(/'((?:status|tooltip|menu|topic|update|pairing|notify)\.[\w.]+)'/g)].map((match) => match[1]);
+	const keys = [...main.matchAll(/'((?:status|tooltip|menu|topic|update|pairing|notify|testAlert)\.[\w.]+)'/g)].map((match) => match[1]);
 	assert.ok(keys.length > 25, 'found the keys');
 	for (const key of keys) assert.ok(key in TEXTS.uk, key);
 });

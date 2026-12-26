@@ -18,6 +18,7 @@ const TEXTS = {
 		'menu.disconnect': 'Відключити від каналу',
 		'menu.connect': 'Підключити до каналу',
 		'menu.cancelPairing': 'Скасувати підключення',
+		'menu.testAlert': 'Показати тестовий алерт',
 		'menu.mute': 'Вимкнути звук',
 		'menu.topics': 'Що показувати на моєму екрані',
 		'menu.monitor': 'Монітор',
@@ -57,12 +58,16 @@ const TEXTS = {
 		'pairing.bad_response': 'Сервер відповів несподівано. Спробуйте пізніше.',
 		'pairing.failed': 'Не вдалося підключитися.',
 
-		'notify.connected': 'Підключено. Ефекти з’являться поверх гри.',
+		'notify.connected': 'Підключено. Ефекти з’являться поверх гри. Перевірити можна в треї: «Показати тестовий алерт».',
 		'notify.signedOut': 'Програму відключено від каналу. Підключіть її знову в треї.',
 		'notify.updateReady': 'Нова версія {version} завантажена й перевірена. Щоб оновити, оберіть у треї «Перезапустити й оновити».',
 		'notify.cacheCleared': 'Кеш очищено. Підключення до каналу збережено.',
 		'notify.cacheFailed': 'Не вдалося очистити кеш.',
+		'notify.testAlertFailed': 'Не вдалося показати тестовий алерт. Спробуйте ще раз за кілька секунд.',
 		'notify.logsCopied': 'Логи скопійовано. Вставте їх у повідомлення в підтримку.',
+
+		'testAlert.title': 'Тестовий алерт',
+		'testAlert.body': 'Програма показує алерти на цьому екрані. Вигляд справжніх алертів задає ваш канал.',
 	},
 	en: {
 		'status.unpaired': 'Not connected to a channel',
@@ -76,6 +81,7 @@ const TEXTS = {
 		'menu.disconnect': 'Disconnect from channel',
 		'menu.connect': 'Connect to channel',
 		'menu.cancelPairing': 'Cancel connecting',
+		'menu.testAlert': 'Show test alert',
 		'menu.mute': 'Mute sound',
 		'menu.topics': 'What to show on my screen',
 		'menu.monitor': 'Monitor',
@@ -115,12 +121,16 @@ const TEXTS = {
 		'pairing.bad_response': 'The server gave an unexpected answer. Try again later.',
 		'pairing.failed': 'Couldn’t connect.',
 
-		'notify.connected': 'Connected. Effects will appear over your game.',
+		'notify.connected': 'Connected. Effects will appear over your game. To check, choose “Show test alert” in the tray.',
 		'notify.signedOut': 'The app was disconnected from the channel. Connect it again from the tray.',
 		'notify.updateReady': 'Version {version} is downloaded and verified. To update, choose “Restart and update” in the tray.',
 		'notify.cacheCleared': 'Cache cleared. You are still connected to the channel.',
 		'notify.cacheFailed': 'Couldn’t clear the cache.',
+		'notify.testAlertFailed': 'Couldn’t show the test alert. Try again in a few seconds.',
 		'notify.logsCopied': 'Logs copied. Paste them into your message to support.',
+
+		'testAlert.title': 'Test alert',
+		'testAlert.body': 'The app shows alerts on this screen. Your channel sets how the real ones look.',
 	},
 };
 
