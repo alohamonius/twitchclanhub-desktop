@@ -14,6 +14,7 @@ const { createConnection } = require('./connection.js');
 const { pairDevice, PairingError } = require('./flow.js');
 const { LANGUAGES, pickLanguage, translate } = require('./i18n.js');
 const { createLog } = require('./log.js');
+const { createNotice } = require('./notice.js');
 const { createOverlay } = require('./overlay.js');
 const { createPageLoad } = require('./page-load.js');
 const { SCREEN_TOPICS, keptSkips } = require('./screen-topics.js');
@@ -103,7 +104,15 @@ const updater = createUpdater({
 		refresh();
 	},
 });
-function notify(body) { try { new Notification({ title: 'twitchclanhub', body }).show(); } catch { /* no notification support */ } }
+// Where the system refuses a notification (macOS, for an app without an Apple certificate), the app shows the text itself.
+const notice = createNotice({ createWindow: (options) => new BrowserWindow(options), workArea: () => targetDisplay().workArea });
+function notify(body) {
+	try {
+		const notification = new Notification({ title: 'twitchclanhub', body });
+		if (process.platform === 'darwin') notification.once('failed', (_event, error) => { note(`notification refused, shown by the app: ${error}`); notice.show(body); });
+		notification.show();
+	} catch { /* no notification support */ }
+}
 
 function targetDisplay() {
 	const all = screen.getAllDisplays();
@@ -249,7 +258,10 @@ function supportText() {
 	const head = [`twitchclanhub desktop ${app.getVersion()}`, `${process.platform} ${os.release()} ${process.arch}`, `electron ${process.versions.electron}${STORE ? ', Microsoft Store' : ''}`, `server ${BASE}`, `state ${pairing ? 'pairing' : status}, ${token ? 'signed in' : 'not signed in'}, updates ${updater.state.phase}${updater.state.message ? ` (${updater.state.message})` : ''}`, `muted ${config.muted}, hidden effects: ${config.skip.join(',') || 'none'}`];
 	return `${head.join('\n')}\n\n${log.tail(300)}`;
 }
-function copyLogs() { clipboard.writeText(supportText()); note('logs copied to the clipboard'); notify(t('notify.logsCopied')); }
+async function copyLogs() {
+	try { await clipboard.writeText(supportText()); } catch (error) { note(`copying the logs failed: ${error?.message ?? error}`); return; }
+	note('logs copied to the clipboard'); notify(t('notify.logsCopied'));
+}
 /** What viewers may send is ruled by the site's terms; a report is an email to its contact address, sent by the streamer. */
 function openContentRules() { shell.openExternal(`${BASE}/terms`).catch(() => undefined); }
 function reportContent() {
@@ -287,7 +299,7 @@ function menu() {
 		updateItem(),
 		{ label: t('menu.support'), submenu: [
 			{ label: t('menu.clearCache'), click: () => void clearCache() },
-			{ label: t('menu.copyLogs'), click: copyLogs },
+			{ label: t('menu.copyLogs'), click: () => void copyLogs() },
 			{ label: t('menu.openLogs'), click: openLogFolder },
 			{ type: 'separator' },
 			{ label: t('menu.contentRules'), click: openContentRules },
