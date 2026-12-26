@@ -11,7 +11,7 @@
 - Перевірка: у треї «Показати тестовий алерт» показує зразок зі звуком на обраному моніторі. Його малює сама програма, тож він перевіряє вікно поверх гри, а не доставку алертів із сервера.
 - Оновлення: на Windows програма сама перевіряє нову версію (при старті й кожні 6 годин) і докачує її, але ставить лише тоді, коли ви оберете в треї «Перезапустити й оновити». Перед цим вона перевіряє наш підпис на завантаженому файлі: версію без підпису або з чужим підписом програма не встановить, навіть якщо хтось підмінить її на GitHub. На macOS поки вручну (автооновлення потребує підпису Apple): пункт у треї веде на сторінку релізів.
 - Мова: українська або англійська, за мовами системи. Змінити вручну: у треї «Мова (Language)».
-- Підтримка (меню в треї → «Підтримка»): «Очистити кеш» (підключення до каналу лишається), «Скопіювати логи» (версія, система, стан і останні рядки журналу в буфер, без токена й ключів) і «Відкрити папку з логами».
+- Підтримка (меню в треї → «Підтримка»): «Очистити кеш» (підключення до каналу лишається), «Скопіювати логи» (версія, система, стан і останні рядки журналу в буфер, без токена й ключів), «Відкрити папку з логами», «Правила щодо контенту» (умови на сайті) і «Поскаржитися на контент…» (лист на hello@twitchclanhub.com, який надсилаєте ви).
 - Гра має бути у віконному режимі без рамки (borderless). У повноекранному (exclusive) Windows ховає будь-який оверлей. На macOS вікно лежить поверх повноекранних програм.
 
 Це оболонка: вікно відкриває сторінку `/screen` вашого каналу. Логіки ефектів тут немає (лише зразок для перевірки, `test-alert.js`). Токен зберігається в сховищі ОС (DPAPI на Windows) і передається лише заголовком Authorization, ніколи в адресі.
@@ -56,7 +56,7 @@ It works alongside OBS (which shows the effects to your viewers), not instead of
 - Checking: “Show test alert” in the tray shows a sample with sound on the chosen monitor. The app draws it itself, so it checks the window over the game, not whether alerts arrive from the server.
 - Language: English or Ukrainian, following your system's languages. To change it by hand, use “Language (Мова)” in the tray.
 - Updates: on Windows the app checks for a new version by itself (at start and every 6 hours) and downloads it, but installs it only when you choose “Restart and update” in the tray. Before that it checks our signature on the downloaded file: a version with no signature, or with someone else's, is not installed, even if somebody replaces it on GitHub. On macOS updating is manual for now (automatic updates need an Apple signature): the tray item opens the releases page.
-- Support (tray menu → “Support”): “Clear cache” (you stay connected to the channel), “Copy logs” (version, system, state and the latest log lines to the clipboard, with no token or keys) and “Open log folder”.
+- Support (tray menu → “Support”): “Clear cache” (you stay connected to the channel), “Copy logs” (version, system, state and the latest log lines to the clipboard, with no token or keys), “Open log folder”, “Content rules” (the terms on the site) and “Report content…” (an email to hello@twitchclanhub.com that you send yourself).
 - Run the game in borderless windowed mode. In exclusive fullscreen Windows hides every overlay. On macOS the window stays above fullscreen apps.
 
 This is a shell: its window opens your channel's `/screen` page, and there is no effect logic here (only the sample for checking, `test-alert.js`). The token is kept in the OS's secret store (DPAPI on Windows) and is sent only in the Authorization header, never in an address.

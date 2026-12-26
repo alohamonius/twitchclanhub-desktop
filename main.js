@@ -23,6 +23,7 @@ const { createUpdater } = require('./updater.js');
 
 const BASE = (process.env.TCH_BASE || 'https://twitchclanhub.com').replace(/\/$/, '');
 // The effect kinds fx.html can draw (packages/shared/src/effects.ts), with the names the streamer sees.
+const CONTACT = 'hello@twitchclanhub.com'; // the contact address in the site's terms
 const PARTITION = 'persist:overlay';
 
 const defaults = { muted: false, skip: [], display: null, language: null }; // language null: same as system
@@ -242,6 +243,12 @@ function supportText() {
 	return `${head.join('\n')}\n\n${log.tail(300)}`;
 }
 function copyLogs() { clipboard.writeText(supportText()); note('logs copied to the clipboard'); notify(t('notify.logsCopied')); }
+/** What viewers may send is ruled by the site's terms; a report is an email to its contact address, sent by the streamer. */
+function openContentRules() { shell.openExternal(`${BASE}/terms`).catch(() => undefined); }
+function reportContent() {
+	const query = `subject=${encodeURIComponent(t('report.subject'))}&body=${encodeURIComponent(t('report.body').replace(/\n/g, '\r\n'))}`;
+	shell.openExternal(`mailto:${CONTACT}?${query}`).catch(() => notify(t('notify.reportFailed', { address: CONTACT })));
+}
 function openLogFolder() {
 	const packaged = STORE ? packagedPath({ dir: log.dir, execPath: process.execPath, appData: app.getPath('appData'), localAppData: process.env.LOCALAPPDATA }) : null;
 	shell.openPath(packaged && fs.existsSync(packaged) ? packaged : log.dir).catch(() => undefined);
@@ -275,6 +282,9 @@ function menu() {
 			{ label: t('menu.clearCache'), click: () => void clearCache() },
 			{ label: t('menu.copyLogs'), click: copyLogs },
 			{ label: t('menu.openLogs'), click: openLogFolder },
+			{ type: 'separator' },
+			{ label: t('menu.contentRules'), click: openContentRules },
+			{ label: t('menu.reportContent'), click: reportContent },
 		] },
 		{ label: t('menu.dashboard'), click: () => shell.openExternal(`${BASE}/dashboard`) },
 		{ label: t('menu.quit'), click: () => app.quit() },

@@ -32,6 +32,8 @@ const TEXTS = {
 		'menu.clearCache': 'Очистити кеш',
 		'menu.copyLogs': 'Скопіювати логи',
 		'menu.openLogs': 'Відкрити папку з логами',
+		'menu.contentRules': 'Правила щодо контенту',
+		'menu.reportContent': 'Поскаржитися на контент…',
 		'menu.dashboard': 'Відкрити панель',
 		'menu.quit': 'Вийти',
 
@@ -67,6 +69,10 @@ const TEXTS = {
 		'notify.cacheFailed': 'Не вдалося очистити кеш.',
 		'notify.testAlertFailed': 'Не вдалося показати тестовий алерт. Спробуйте ще раз за кілька секунд.',
 		'notify.logsCopied': 'Логи скопійовано. Вставте їх у повідомлення в підтримку.',
+		'notify.reportFailed': 'Не вдалося відкрити пошту. Напишіть на {address}.',
+
+		'report.subject': 'Скарга на контент',
+		'report.body': 'Канал:\nЩо показали (мем, звук, текст):\nКоли:\nХто надіслав, якщо відомо:\nЩо не так:\n',
 
 		'testAlert.title': 'Тестовий алерт',
 		'testAlert.body': 'Програма показує алерти на цьому екрані. Вигляд справжніх алертів задає ваш канал.',
@@ -97,6 +103,8 @@ const TEXTS = {
 		'menu.clearCache': 'Clear cache',
 		'menu.copyLogs': 'Copy logs',
 		'menu.openLogs': 'Open log folder',
+		'menu.contentRules': 'Content rules',
+		'menu.reportContent': 'Report content…',
 		'menu.dashboard': 'Open dashboard',
 		'menu.quit': 'Quit',
 
@@ -132,6 +140,10 @@ const TEXTS = {
 		'notify.cacheFailed': 'Couldn’t clear the cache.',
 		'notify.testAlertFailed': 'Couldn’t show the test alert. Try again in a few seconds.',
 		'notify.logsCopied': 'Logs copied. Paste them into your message to support.',
+		'notify.reportFailed': 'Couldn’t open your email app. Write to {address}.',
+
+		'report.subject': 'Content report',
+		'report.body': 'Channel:\nWhat was shown (meme, sound, text):\nWhen:\nWho sent it, if you know:\nWhat is wrong:\n',
 
 		'testAlert.title': 'Test alert',
 		'testAlert.body': 'The app shows alerts on this screen. Your channel sets how the real ones look.',
