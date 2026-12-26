@@ -13,6 +13,7 @@ const { app, BrowserWindow, Menu, Notification, Tray, clipboard, nativeImage, ne
 const { pairDevice, PairingError } = require('./flow.js');
 const { LANGUAGES, pickLanguage, translate } = require('./i18n.js');
 const { createLog } = require('./log.js');
+const { createNotice } = require('./notice.js');
 const { createOverlay } = require('./overlay.js');
 const { createPageLoad } = require('./page-load.js');
 const { SCREEN_TOPICS, keptSkips } = require('./screen-topics.js');
@@ -95,7 +96,15 @@ const updater = createUpdater({
 		refresh();
 	},
 });
-function notify(body) { try { new Notification({ title: 'twitchclanhub', body }).show(); } catch { /* no notification support */ } }
+// Where the system refuses a notification (macOS, for an app without an Apple certificate), the app shows the text itself.
+const notice = createNotice({ createWindow: (options) => new BrowserWindow(options), workArea: () => targetDisplay().workArea });
+function notify(body) {
+	try {
+		const notification = new Notification({ title: 'twitchclanhub', body });
+		if (process.platform === 'darwin') notification.once('failed', (_event, error) => { note(`notification refused, shown by the app: ${error}`); notice.show(body); });
+		notification.show();
+	} catch { /* no notification support */ }
+}
 
 function targetDisplay() {
 	const all = screen.getAllDisplays();

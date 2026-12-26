@@ -29,6 +29,7 @@
       "flow.js",
       "i18n.js",
       "log.js",
+      "notice.js",
       "overlay.js",
       "page-load.js",
       "signature.js",
