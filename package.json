@@ -29,6 +29,7 @@
       "main.js",
       "connection.js",
       "flow.js",
+      "guide.js",
       "i18n.js",
       "log.js",
       "notice.js",
@@ -68,6 +69,7 @@
       "maxVersionTested": "10.0.26100.0",
       "artifactName": "twitchclanhub-store.${ext}"
     },
+    "afterPack": "./scripts/mac-seal.js",
     "mac": {
       "target": "dmg",
       "category": "public.app-category.utilities",
