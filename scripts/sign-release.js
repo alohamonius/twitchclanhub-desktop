@@ -2,8 +2,9 @@
 // CI (release.yml) leaves every release a draft, which neither the app's updater nor the website's
 // download link sees. This checks the draft is what CI built from a commit on main, signs the
 // installer with the release key (macOS asks for the login password), uploads <installer>.sig, then
-// publishes the release and fetches the .sig back the way the app will. --dry-run signs into a temp
-// folder and stops there; it also takes a release that is already published.
+// publishes the release with the text of release-notes/<tag>.md and fetches the .sig back the way the
+// app will. --dry-run signs into a temp folder and stops there; it also takes a release that is
+// already published.
 'use strict';
 const fs = require('node:fs');
 const os = require('node:os');
@@ -14,6 +15,8 @@ const { RELEASE_KEYS, checkSignature, rawPublicKey, sha512File, signRelease } = 
 const REPO = 'alohamonius/twitchclanhub-desktop';
 const INSTALLER = 'twitchclanhub-setup.exe';
 const BUILDER = 'github-actions[bot]';
+/** What streamers read on the release page, in this checkout: `git pull` first. */
+const notesFile = (tag) => path.join(__dirname, '..', 'release-notes', `${tag}.md`);
 
 /** The version and the installer's sha512 in electron-builder's latest.yml (flat enough for two patterns). */
 function parseLatest(text, file) {
@@ -52,6 +55,7 @@ async function main(argv) {
 	const tag = argv.find((arg) => !arg.startsWith('--'));
 	if (!/^v\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/.test(tag ?? '')) fail('name the tag, as in npm run sign-release -- v0.6.3');
 	const version = tag.slice(1);
+	if (!dryRun && !fs.existsSync(notesFile(tag))) fail(`there is no release-notes/${tag}.md here (git pull?)`);
 
 	const release = api(`repos/${REPO}/releases?per_page=30`).find((r) => r.tag_name === tag);
 	const status = release ? api(`repos/${REPO}/compare/main...${tag}`).status : null;
@@ -86,7 +90,7 @@ async function main(argv) {
 	}
 
 	gh(['release', 'upload', tag, sigFile, '--clobber', '-R', REPO]);
-	gh(['release', 'edit', tag, '--draft=false', '--latest', '-R', REPO]);
+	gh(['release', 'edit', tag, '--draft=false', '--latest', '--notes-file', notesFile(tag), '-R', REPO]);
 	// What the app will see: the .sig from the public download link, checked against the keys it trusts.
 	let seen = 'not fetched';
 	for (let attempt = 0; attempt < 5 && seen !== null; attempt++) {
@@ -100,4 +104,4 @@ async function main(argv) {
 
 if (require.main === module) main(process.argv.slice(2)).catch((error) => fail(error?.message ?? error));
 
-module.exports = { parseLatest, releaseProblem };
+module.exports = { notesFile, parseLatest, releaseProblem };

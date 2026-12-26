@@ -1,7 +1,9 @@
 'use strict';
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const { test } = require('node:test');
-const { parseLatest, releaseProblem } = require('../scripts/sign-release.js');
+const { version } = require('../package.json');
+const { notesFile, parseLatest, releaseProblem } = require('../scripts/sign-release.js');
 
 // v0.6.2's latest.yml as electron-builder wrote it.
 const latest = `version: 0.6.2
@@ -34,4 +36,10 @@ test('signs only a draft CI built from a commit on main', () => {
 	assert.match(releaseProblem({ release: noYml, tag: 'v0.6.3', onMain: true }), /has no latest\.yml/);
 	const resigned = { ...draft, assets: [...draft.assets, { name: 'twitchclanhub-setup.exe.sig', uploader: { login: 'alohamonius' } }] };
 	assert.equal(releaseProblem({ release: resigned, tag: 'v0.6.3', onMain: true }), null, 'our own earlier .sig is no reason to stop');
+});
+
+test('the version in package.json has release notes in both languages', () => {
+	const notes = fs.readFileSync(notesFile(`v${version}`), 'utf8');
+	assert.match(notes, /^### Що нового$/m);
+	assert.match(notes, /^## English$/m);
 });
