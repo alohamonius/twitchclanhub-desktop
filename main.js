@@ -10,6 +10,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { app, BrowserWindow, Menu, Notification, Tray, clipboard, nativeImage, net, safeStorage, screen, session, shell } = require('electron');
+const { createConnection } = require('./connection.js');
 const { pairDevice, PairingError } = require('./flow.js');
 const { LANGUAGES, pickLanguage, translate } = require('./i18n.js');
 const { createLog } = require('./log.js');
@@ -68,14 +69,21 @@ function setLanguage(language) { config.language = language; saveConfig(); pairi
 const overlay = createOverlay({ createWindow: makeOverlayWindow, log: note });
 const pageLoad = createPageLoad({
 	log: note,
-	onLoaded: () => { overlay.loaded(); status = 'connected'; refresh(); },
+	onLoaded: () => { overlay.loaded(); connection.reset(true); status = 'connected'; refresh(); },
 	onSignedOut: signedOut,
 	onFailed: (kind) => {
+		connection.reset(false);
 		const delay = overlay.failed();
 		if (delay !== null) note(`next try in ${Math.round(delay / 1000)} s`);
 		status = kind; refresh();
 	},
 	hide: () => { overlay.window?.webContents.insertCSS('html{display:none !important}').catch(() => undefined); },
+});
+const connection = createConnection({
+	log: note,
+	ask: async () => (await fetch(`${BASE}/screen`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(15_000) })).status,
+	onChange: (kind) => { status = kind ?? 'connected'; refresh(); },
+	onSignedOut: signedOut,
 });
 
 // Windows only: macOS updates need a signed app, so there it stays a manual download for now.
@@ -102,14 +110,9 @@ function targetDisplay() {
 	return all.find((d) => d.id === config.display) || screen.getPrimaryDisplay();
 }
 
-function stopChecks() { if (checkTimer) clearInterval(checkTimer); checkTimer = null; }
-/** A device ended in the dashboard: the page's socket is refused and keeps retrying quietly, so ask once a minute. */
-function startChecks() {
-	if (checkTimer) return;
-	checkTimer = setInterval(async () => {
-		try { const response = await fetch(`${BASE}/screen`, { headers: { Authorization: `Bearer ${token}` } }); if (response.status === 404) signedOut(); } catch { /* offline: the page retries */ }
-	}, 60_000);
-}
+function stopChecks() { if (checkTimer) clearInterval(checkTimer); checkTimer = null; connection.reset(false); }
+/** A device ended in the dashboard: the page's socket is refused and keeps retrying quietly, so ask once a minute (connection.js). */
+function startChecks() { checkTimer ??= setInterval(() => void connection.check(), 60_000); }
 
 /** The token is wrong or ended in the dashboard: forget it, say so, and wait to be paired again. */
 function signedOut() {
@@ -128,10 +131,14 @@ function overlayUrl() {
 function wireSession() {
 	const wire = session.fromPartition(PARTITION);
 	const origin = new URL(BASE);
-	const patterns = [`${origin.protocol}//${origin.host}/*`, `${origin.protocol === 'https:' ? 'wss' : 'ws'}://${origin.host}/*`];
+	const sockets = `${origin.protocol === 'https:' ? 'wss' : 'ws'}://${origin.host}/*`;
+	const patterns = [`${origin.protocol}//${origin.host}/*`, sockets];
 	wire.webRequest.onBeforeSendHeaders({ urls: patterns }, (details, done) => { done({ requestHeaders: { ...details.requestHeaders, Authorization: `Bearer ${token}` } }); });
 	// Any origin: a redirect to an error page elsewhere must not be drawn either.
 	wire.webRequest.onHeadersReceived(pageLoad.onHeaders);
+	// For a socket, completed means its handshake succeeded, not that it closed.
+	wire.webRequest.onCompleted({ urls: [sockets] }, () => connection.socketOpened());
+	wire.webRequest.onErrorOccurred({ urls: [sockets] }, () => connection.socketFailed());
 }
 
 /** Builds the overlay window at these bounds. overlay.js decides when: once per sign-in, then it is moved and reloaded in place. */
@@ -165,7 +172,7 @@ function showOverlay() {
 	const did = overlay.show({ url: overlayUrl(), bounds: { x, y, width, height }, muted: config.muted });
 	if (did.includes('created')) note(`opening the overlay, ${width}x${height} at ${x},${y}`);
 	if (did.includes('moved')) note(`overlay moved, ${width}x${height} at ${x},${y}`);
-	if (did.includes('loaded')) { status = 'connecting'; refresh(); }
+	if (did.includes('loaded')) { connection.reset(false); status = 'connecting'; refresh(); }
 	startChecks();
 }
 
