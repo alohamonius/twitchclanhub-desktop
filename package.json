@@ -31,6 +31,7 @@
       "signature.js",
       "updater.js",
       "screen-topics.js",
+      "test-alert.js",
       "assets/**"
     ],
     "win": {
